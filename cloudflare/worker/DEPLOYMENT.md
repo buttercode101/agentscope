@@ -8,11 +8,12 @@ This document records the production state for the AgentScope evidence Worker an
 - D1 database: `agentscope-evidence` (`046f5da5-9010-4987-b469-483da8833faa`)
 - R2 bucket: `agentscope-proof-bundles`
 - Active production version before the ownership release: `efc5a354-9ae6-4b07-9206-d1e3496bb8c0` (version 16)
-- Ownership candidate uploaded but **not deployed**: `78e90043-6ab7-4d79-861a-dfeb8b2212bf` (version 17)
-- Ownership source revision used for the upload: `da01ea305c0e3eaabdf132ecd9d2c84c38219ebd`
+- Earlier ownership candidate (superseded, not deployed): `78e90043-6ab7-4d79-861a-dfeb8b2212bf` (version 17)
+- Current ownership + owner-rotation candidate uploaded but **not deployed**: `952c251d-621c-4ab0-b648-054aa56bd2cd` (version 18)
+- Current source revision used for version 18: `295a963058ae7e82b145b803593d28e8b8d9c524`
 - Worker preview URLs are disabled. Uploading a version does not route production traffic to it.
 
-Version 17 was uploaded with the existing D1 and R2 bindings, the `ALLOWED_ORIGINS` setting, and the existing `ENROLLMENT_SECRET` binding preserved. No secret value is stored in this repository.
+Version 18 was uploaded with the existing D1 and R2 bindings, the `ALLOWED_ORIGINS` setting, and the existing `ENROLLMENT_SECRET` binding preserved. Its binding metadata confirms the secret binding exists; no secret value is read or stored in this repository. Version 17 is superseded.
 
 ## Production D1 migration history
 
@@ -27,9 +28,15 @@ To reconcile that pre-existing baseline safely:
 
 The production database currently records `0001_initial.sql` and `0002_workspace_ownership.sql`. It remains empty. Do not delete or recreate the migration history.
 
+## Latest code validation
+
+The current branch revision `295a963058ae7e82b145b803593d28e8b8d9c524` passed both GitHub Actions workflows. The Worker workflow passed dependency audit (0 vulnerabilities), syntax/type checks, 26 unit tests, and Playwright acceptance for owner device management, credential rotation, one-time credential display, storage non-persistence, disconnect cleanup, mobile navigation, theme switching, and 320/375/768/1120px layouts. The repository workflow also passed its Python tests and responsive browser checks.
+
+A temporary acceptance Worker was created with a test-only bootstrap secret, then disabled and deleted because this environment could not invoke the public Workers URL. It used the production D1/R2 bindings but no request reached it; the production D1 remains empty. No temporary Worker remains.
+
 ## Release gate
 
-Do **not** deploy version 17 until a real authenticated production round-trip can be executed and verified. The release check must cover:
+Do **not** deploy version 18 until a real authenticated production round-trip can be executed and verified. The release check must cover:
 
 - Create a temporary workspace and device through the real enrollment endpoint.
 - Submit an authenticated event and retrieve it from the workspace timeline.
@@ -42,6 +49,6 @@ The Worker unit tests and mocked-API browser tests are necessary but are not sub
 
 ## Deployment and rollback
 
-Before deployment, verify the exact version ID and its bindings through the Cloudflare API. Deploy version 17 to 100% only after the release gate above is complete. Immediately verify `/healthz` and the authenticated workflow.
+Before deployment, verify the exact version ID and its bindings through the Cloudflare API. Deploy version 18 to 100% only after the release gate above is complete. Immediately verify `/healthz` and the authenticated workflow.
 
 If verification fails, route 100% back to version 16 (`efc5a354-9ae6-4b07-9206-d1e3496bb8c0`) using a new Worker deployment. Keep the additive nullable owner column and migration history in place during rollback; the old Worker is compatible with that additive schema change.
