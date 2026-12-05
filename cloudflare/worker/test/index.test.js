@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import worker from "../src/index.js";
+import { APP_HTML } from "../src/ui.js";
 
 function env() {
   const statements = [];
