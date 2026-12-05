@@ -1,0 +1,77 @@
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { chromium } from "playwright";
+
+const html = await readFile(resolve("public/index.html"), "utf8");
+const server = createServer((req, res) => {
+  res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+  res.end(html);
+});
+await new Promise(resolveListen => server.listen(0, "127.0.0.1", resolveListen));
+const address = server.address();
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+const pageErrors = [];
+const ownerHeaders = [];
+const calls = [];
+page.on("pageerror", error => pageErrors.push(error.message));
+await page.route("**/v1/**", async route => {
+  const request = route.request();
+  const url = new URL(request.url());
+  const headers = request.headers();
+  calls.push({ method: request.method(), path: url.pathname });
+  if (url.pathname === "/v1/events") return route.fulfill({ json: { events: [] } });
+  if (url.pathname === "/v1/proofs") return route.fulfill({ json: { proofs: [] } });
+  if (url.pathname === "/v1/devices/enroll") {
+    if (headers["x-workspace-owner"]) ownerHeaders.push(headers["x-workspace-owner"]);
+    return route.fulfill({ status: 201, json: {
+      tenant_id: "tn_" + "a".repeat(32),
+      device_id: "dv_" + "b".repeat(32),
+      access_token: "d".repeat(64),
+      owner_token: "c".repeat(64),
+      warning: "shown only once"
+    } });
+  }
+  if (url.pathname.endsWith("/devices")) {
+    ownerHeaders.push(headers["x-workspace-owner"] || "");
+    return route.fulfill({ json: { devices: [
+      { device_id: "dv_" + "b".repeat(32), label: "Test host", created_at: "2026-12-05T09:00:00.000Z", revoked_at: null }
+    ] } });
+  }
+  if (url.pathname.endsWith("/revoke")) {
+    ownerHeaders.push(headers["x-workspace-owner"] || "");
+    return route.fulfill({ json: { revoked: true, device_id: "dv_" + "b".repeat(32) } });
+  }
+  return route.fulfill({ status: 404, json: { error: { message: "Unexpected test request" } } });
+});
+
+try {
+  await page.goto("http://127.0.0.1:" + address.port);
+  await page.getByRole("button", { name: /Connect a device/ }).click();
+  await page.locator("#tokenInput").fill("d".repeat(64));
+  await page.locator("#ownerCredential").fill("c".repeat(64));
+  await page.locator("#workspaceId").fill("tn_" + "a".repeat(32));
+  await page.locator("#saveConnect").click();
+  await page.locator("#manageDevices").waitFor({ state: "visible" });
+  await page.locator("#manageDevices").click();
+  await page.locator("#ownerSection").waitFor({ state: "visible" });
+  if (!(await page.getByText("Test host").isVisible())) throw new Error("Owner device list did not render.");
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator('[data-revoke-device="dv_' + "b".repeat(32) + '"]').click();
+  if (!ownerHeaders.length || ownerHeaders.some(value => value !== "c".repeat(64))) throw new Error("Owner credential was not attached to owner API calls.");
+
+  await page.locator("#connectBtn").click();
+  await page.locator("#enrollmentSecret").fill("operator-test-secret");
+  await page.locator("#workspaceId").fill("");
+  await page.locator("#deviceLabel").fill("New test workspace");
+  await page.locator("#enrollDevice").click();
+  await page.locator("#issuedOwnerWrap").waitFor({ state: "visible" });
+  if ((await page.locator("#issuedOwnerToken").inputValue()) !== "c".repeat(64)) throw new Error("One-time owner credential was not surfaced.");
+  if (pageErrors.length) throw new Error("Browser page errors: " + pageErrors.join("; "));
+  if (!calls.some(call => call.path === "/v1/devices/enroll")) throw new Error("Enrollment path was not exercised.");
+  console.log(JSON.stringify({ ok: true, viewport: "375x812", ownerDeviceList: true, ownerRevocation: true, oneTimeOwnerCredential: true, requests: calls.length }));
+} finally {
+  await browser.close();
+  await new Promise(resolveClose => server.close(resolveClose));
+}
