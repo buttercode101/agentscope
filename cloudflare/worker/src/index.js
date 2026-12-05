@@ -86,12 +86,16 @@ async function enroll(request, env) {
   if (!body || typeof body !== "object" || Array.isArray(body) || (body.label !== undefined && (typeof body.label !== "string" || body.label.length > 80)) || (body.workspace_id !== undefined && (typeof body.workspace_id !== "string" || !/^tn_[a-f0-9]{32}$/.test(body.workspace_id)))) return fail(400, "INVALID_ENROLLMENT", "Provide an optional device label and a valid existing workspace ID.");
   let tenantId = body.workspace_id || "";
   let createWorkspace = false;
+  let ownerToken = "";
   if (tenantId) {
-    const workspace = await env.DB.prepare("SELECT tenant_id FROM tenants WHERE tenant_id = ?").bind(tenantId).first();
+    const workspace = await env.DB.prepare("SELECT tenant_id, owner_token_hash FROM tenants WHERE tenant_id = ?").bind(tenantId).first();
     if (!workspace) return fail(404, "WORKSPACE_NOT_FOUND", "The requested workspace does not exist.");
+    if (!workspace.owner_token_hash || !await authenticateOwner(request, env, tenantId)) return fail(403, "WORKSPACE_OWNER_REQUIRED", "A valid workspace owner credential is required to enroll another device.");
   } else {
+    if (!bootstrapAuthorized) return fail(401, "INVALID_ENROLLMENT_SECRET", "Enrollment credentials were not accepted.");
     tenantId = randomId("tn_");
     createWorkspace = true;
+    ownerToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
   }
   const deviceId = randomId("dv_");
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
@@ -105,7 +109,7 @@ async function enroll(request, env) {
   } else {
     await deviceInsert.run();
   }
-  return response({ tenant_id: tenantId, device_id: deviceId, access_token: token, ...(ownerToken ? { owner_token: ownerToken } : {}), created_at: now, warning: "Store this token securely. It is shown only once." }, 201);
+  return response({ tenant_id: tenantId, device_id: deviceId, access_token: token, ...(ownerToken ? { owner_token: ownerToken } : {}), created_at: now, warning: "Store these credentials securely. They are shown only once." }, 201);
 }
 async function ownerDevices(request, env, tenantId) {
   if (!await authenticateOwner(request, env, tenantId)) return fail(401, "WORKSPACE_OWNER_UNAUTHORIZED", "A valid workspace owner credential is required.");
