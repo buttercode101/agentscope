@@ -70,7 +70,17 @@ try {
   if ((await page.locator("#issuedOwnerToken").inputValue()) !== "c".repeat(64)) throw new Error("One-time owner credential was not surfaced.");
   if (pageErrors.length) throw new Error("Browser page errors: " + pageErrors.join("; "));
   if (!calls.some(call => call.path === "/v1/devices/enroll")) throw new Error("Enrollment path was not exercised.");
-  console.log(JSON.stringify({ ok: true, viewport: "375x812", ownerDeviceList: true, ownerRevocation: true, oneTimeOwnerCredential: true, requests: calls.length }));
+  const persistedOwner = await page.evaluate(() => ({
+    local: Object.keys(localStorage).some(key => key.toLowerCase().includes("owner")),
+    session: Object.keys(sessionStorage).some(key => key.toLowerCase().includes("owner"))
+  }));
+  if (persistedOwner.local || persistedOwner.session) throw new Error("Owner credential was persisted in browser storage.");
+  for (const width of [320, 375, 768, 1120]) {
+    await page.setViewportSize({ width, height: 812 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    if (overflow) throw new Error("Horizontal overflow at " + width + "px.");
+  }
+  console.log(JSON.stringify({ ok: true, viewports: [320, 375, 768, 1120], ownerDeviceList: true, ownerRevocation: true, oneTimeOwnerCredential: true, ownerCredentialNotPersisted: true, requests: calls.length }));
 } finally {
   await browser.close();
   await new Promise(resolveClose => server.close(resolveClose));
