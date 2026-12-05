@@ -8,9 +8,16 @@ const health = await fetch(base + "/healthz");
 check(health.status === 200, "health endpoint should return 200");
 const healthBody = await health.json();
 check(healthBody.status === "ok" && healthBody.service === "agentscope-evidence", "health response should identify the service");
+check(health.headers.get("x-content-type-options") === "nosniff", "API should set nosniff security header");
+const shell = await fetch(base);
+const shellHtml = await shell.text();
+check(shell.status === 200 && shellHtml.includes("Your agents, in context."), "deployed workspace shell should be served from the Worker");
+check(shell.headers.get("content-security-policy")?.includes("frame-ancestors 'none'"), "workspace should send a restrictive content security policy");
 
 const unauthorized = await fetch(base + "/v1/events");
 check(unauthorized.status === 401, "event API must reject requests without device credentials");
+const proofUnauthorized = await fetch(base + "/v1/proofs");
+check(proofUnauthorized.status === 401, "proof API must reject requests without device credentials");
 
 const deniedOrigin = await fetch(base + "/healthz", { headers: { Origin: "https://untrusted.example" } });
 check(deniedOrigin.status === 403, "API must reject unapproved cross-origin requests");
