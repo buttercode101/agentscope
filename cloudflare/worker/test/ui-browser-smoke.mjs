@@ -82,7 +82,13 @@ try {
         const rect = el.getBoundingClientRect();
         return { tag: el.tagName, id: el.id, className: typeof el.className === "string" ? el.className : "", left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width), display: getComputedStyle(el).display };
       }).filter(x => x.display !== "none" && (x.left < -1 || x.right > window.innerWidth + 1)).sort((a,b) => b.right - a.right).slice(0, 12);
-      return { overflow: document.documentElement.scrollWidth > window.innerWidth, scrollWidth: document.documentElement.scrollWidth, offenders };
+      const wrap = document.querySelector(".table-wrap");
+      const chain = [];
+      for (let el = wrap; el && chain.length < 6; el = el.parentElement) {
+        const r = el.getBoundingClientRect(), style = getComputedStyle(el);
+        chain.push({ tag: el.tagName, className: el.className, left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), clientWidth: el.clientWidth, scrollWidth: el.scrollWidth, scrollLeft: el.scrollLeft, overflowX: style.overflowX, minWidth: style.minWidth });
+      }
+      return { overflow: document.documentElement.scrollWidth > window.innerWidth, scrollWidth: document.documentElement.scrollWidth, scrollX: window.scrollX, chain, offenders };
     });
     if (overflow.overflow) throw new Error("Horizontal overflow at " + width + "px: " + JSON.stringify(overflow));
   }
