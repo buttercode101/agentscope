@@ -1,3 +1,4 @@
+import { APP_HTML } from "./ui.js";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const MAX_EVENT_BYTES = 64 * 1024;
 const MAX_PROOF_BYTES = 2 * 1024 * 1024;
@@ -121,7 +122,8 @@ export default {
     const url = new URL(request.url);
     try {
       let result;
-      if (request.method === "GET" && url.pathname === "/healthz") result = response({ status: "ok", service: "agentscope-evidence", version: "v1" });
+      if (request.method === "GET" && url.pathname === "/") result = new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY" } });
+      else if (request.method === "GET" && url.pathname === "/healthz") result = response({ status: "ok", service: "agentscope-evidence", version: "v1" });
       else if (request.method === "POST" && url.pathname === "/v1/devices/enroll") result = await enroll(request, env);
       else if (url.pathname.startsWith("/v1/")) {
         if (!["GET", "POST"].includes(request.method)) result = fail(405, "METHOD_NOT_ALLOWED", "Method not allowed.");
@@ -135,7 +137,7 @@ export default {
           else if (request.method === "GET" && /^\/v1\/proofs\/[A-Za-z0-9_-]+$/.test(url.pathname)) result = await getProof(request, env, device, url.pathname.split("/").pop());
           else result = fail(404, "NOT_FOUND", "No endpoint matches this request.");
         }
-      } else result = env.ASSETS ? await env.ASSETS.fetch(request) : fail(404, "NOT_FOUND", "No endpoint matches this request.");
+      } else result = fail(404, "NOT_FOUND", "No endpoint matches this request.");
       if (cors && result instanceof Response) {
         const headers = new Headers(result.headers);
         for (const [key, value] of Object.entries(cors)) headers.set(key, value);
