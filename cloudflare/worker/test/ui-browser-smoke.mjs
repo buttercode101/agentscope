@@ -5,7 +5,14 @@ import { chromium } from "playwright";
 
 const html = await readFile(resolve("public/index.html"), "utf8");
 const server = createServer((req, res) => {
-  res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+  res.writeHead(200, {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+    "x-frame-options": "DENY",
+    "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+  });
   res.end(html);
 });
 await new Promise(resolveListen => server.listen(0, "127.0.0.1", resolveListen));
