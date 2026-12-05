@@ -96,6 +96,7 @@ def test_owner_device_commands_use_owner_header_and_scoped_paths(monkeypatch):
     assert request.get_method() == "GET"
     assert request.full_url == f"https://cloud.example/v1/workspaces/{workspace}/devices"
     assert headers["x-workspace-owner"] == owner
+    assert headers["user-agent"] == "AgentScope-Cloud/0.1 (+https://github.com/buttercode101/agentscope)"
     assert "authorization" not in headers
     assert timeout == 20
 
