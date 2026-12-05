@@ -1,0 +1,22 @@
+name: AgentScope live Cloudflare acceptance
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/worker/**"
+      - ".github/workflows/cloudflare-smoke.yml"
+jobs:
+  live-production:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+        working-directory: cloudflare/worker
+      - run: npx playwright install --with-deps chromium
+        working-directory: cloudflare/worker
+      - run: node cloudflare/worker/test/live-smoke.mjs
+        env:
+          AGENTSCOPE_BASE_URL: https://agentscope-evidence-api.buttercoder-dev.workers.dev
