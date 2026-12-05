@@ -111,6 +111,18 @@ async function enroll(request, env) {
   }
   return response({ tenant_id: tenantId, device_id: deviceId, access_token: token, ...(ownerToken ? { owner_token: ownerToken } : {}), created_at: now, warning: "Store these credentials securely. They are shown only once." }, 201);
 }
+async function claimLegacyWorkspace(request, env, tenantId) {
+  if (!equalSecret(request.headers.get("X-Enrollment-Secret"), env.ENROLLMENT_SECRET || "")) return fail(401, "INVALID_ENROLLMENT_SECRET", "Operator recovery authorization was not accepted.");
+  const device = await authenticate(request, env);
+  if (!device || device.revoked_at || device.tenant_id !== tenantId) return fail(401, "WORKSPACE_DEVICE_REQUIRED", "An active device from this workspace is required.");
+  const current = await env.DB.prepare("SELECT owner_token_hash FROM tenants WHERE tenant_id = ?").bind(tenantId).first();
+  if (!current) return fail(404, "WORKSPACE_NOT_FOUND", "The requested workspace does not exist.");
+  if (current.owner_token_hash) return fail(409, "WORKSPACE_ALREADY_CLAIMED", "This workspace already has an owner credential.");
+  const ownerToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
+  const result = await env.DB.prepare("UPDATE tenants SET owner_token_hash = ? WHERE tenant_id = ? AND owner_token_hash IS NULL").bind(await sha256(ownerToken), tenantId).run();
+  if (!result.success || result.meta?.changes === 0) return fail(409, "WORKSPACE_ALREADY_CLAIMED", "Another recovery request already claimed this workspace.");
+  return response({ tenant_id: tenantId, owner_token: ownerToken, warning: "This owner credential is shown once. Store it securely; it cannot be retrieved." });
+}
 async function ownerDevices(request, env, tenantId) {
   if (!await authenticateOwner(request, env, tenantId)) return fail(401, "WORKSPACE_OWNER_UNAUTHORIZED", "A valid workspace owner credential is required.");
   const rows = await env.DB.prepare("SELECT device_id, label, created_at, revoked_at FROM devices WHERE tenant_id = ? ORDER BY created_at DESC").bind(tenantId).all();
@@ -201,6 +213,9 @@ export default {
       if (request.method === "GET" && url.pathname === "/") result = new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" } });
       else if (request.method === "GET" && url.pathname === "/healthz") result = response({ status: "ok", service: "agentscope-evidence", version: "v1" });
       else if (request.method === "POST" && url.pathname === "/v1/devices/enroll") result = await enroll(request, env);
+      else if (request.method === "POST" && /^\/v1\/workspaces\/[A-Za-z0-9_-]+\/claim$/.test(url.pathname)) {
+        result = await claimLegacyWorkspace(request, env, url.pathname.split("/")[3]);
+      }
       else if ((request.method === "GET" || request.method === "POST") && /^\/v1\/workspaces\/[A-Za-z0-9_-]+\/devices(?:\/[A-Za-z0-9_-]+\/revoke)?$/.test(url.pathname)) {
         const parts = url.pathname.split("/");
         const tenantId = parts[3];
