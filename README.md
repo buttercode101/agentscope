@@ -139,7 +139,7 @@ agentscope-cloud sync --config config.example.json --limit 100
 agentscope-cloud upload-proof proof.json
 ```
 
-The execution adapter opens SQLite in read-only mode and uses stable event IDs so repeated syncs are idempotent. Proof uploads are limited to 2 MiB and are checked against their SHA-256 digest when downloaded. The hosted workspace is currently a device-scoped early release: it does not yet provide user accounts, shared teams, billing, owner-managed device administration, retention settings, or remote agent execution. A connected device can revoke its own token with the **Revoke device** action in the workspace (or `POST /v1/devices/revoke`); this immediately blocks further API access for that credential. Re-enrollment still requires the operator secret. Keep the local CLI usable without the hosted service.
+The execution adapter opens SQLite in read-only mode and uses stable event IDs so repeated syncs are idempotent. Proof uploads are limited to 2 MiB and are checked against their SHA-256 digest when downloaded. The hosted workspace supports multiple enrolled devices in one shared evidence workspace using an existing workspace ID plus the operator enrollment secret. Every device token is tenant-scoped, and events/proofs are visible to all devices in that workspace. It still does not provide end-user accounts, invitations, billing, owner-managed device administration, retention settings, or remote agent execution. A connected device can revoke its own token with the **Revoke device** action in the workspace (or `POST /v1/devices/revoke`); this immediately blocks further API access for that credential. Re-enrollment still requires the operator secret. Keep the local CLI usable without the hosted service.
 
 ## Scope
 
