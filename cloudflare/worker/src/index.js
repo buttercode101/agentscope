@@ -77,15 +77,19 @@ async function enroll(request, env) {
     if (error.message === "BODY_TOO_LARGE") return fail(413, "ENROLLMENT_TOO_LARGE", "Enrollment request is too large.");
     return fail(400, "INVALID_ENROLLMENT", "Provide a valid JSON body and an optional device label of at most 80 characters.");
   }
-  if (!body || typeof body !== "object" || Array.isArray(body) || (body.label !== undefined && (typeof body.label !== "string" || body.label.length > 80))) return fail(400, "INVALID_ENROLLMENT", "Provide an optional device label of at most 80 characters.");
-  const tenantId = randomId("tn_");
+  if (!body || typeof body !== "object" || Array.isArray(body) || (body.label !== undefined && (typeof body.label !== "string" || body.label.length > 80)) || (body.workspace_id !== undefined && (typeof body.workspace_id !== "string" || !/^tn_[a-f0-9]{32}$/.test(body.workspace_id)))) return fail(400, "INVALID_ENROLLMENT", "Provide an optional device label and a valid existing workspace ID.");
+  let tenantId = body.workspace_id || "";
+  if (tenantId) {
+    const workspace = await env.DB.prepare("SELECT tenant_id FROM tenants WHERE tenant_id = ?").bind(tenantId).first();
+    if (!workspace) return fail(404, "WORKSPACE_NOT_FOUND", "The requested workspace does not exist.");
+  } else {
+    tenantId = randomId("tn_");
+    await env.DB.prepare("INSERT INTO tenants (tenant_id, created_at) VALUES (?, ?)").bind(tenantId, new Date().toISOString()).run();
+  }
   const deviceId = randomId("dv_");
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
   const now = new Date().toISOString();
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO tenants (tenant_id, created_at) VALUES (?, ?)").bind(tenantId, now),
-    env.DB.prepare("INSERT INTO devices (device_id, tenant_id, token_hash, label, created_at) VALUES (?, ?, ?, ?, ?)").bind(deviceId, tenantId, await sha256(token), body.label || "New device", now)
-  ]);
+  await env.DB.prepare("INSERT INTO devices (device_id, tenant_id, token_hash, label, created_at) VALUES (?, ?, ?, ?, ?)").bind(deviceId, tenantId, await sha256(token), body.label || "New device", now).run();
   return response({ tenant_id: tenantId, device_id: deviceId, access_token: token, created_at: now, warning: "Store this token securely. It is shown only once." }, 201);
 }
 async function ingestEvent(request, env, device) {
@@ -117,7 +121,7 @@ async function listEvents(request, env, device) {
   const url = new URL(request.url);
   const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") || 50)));
   const before = url.searchParams.get("before");
-  const rows = await env.DB.prepare("SELECT event_id, source_id, event_type, occurred_at, received_at, payload_json FROM events WHERE tenant_id = ? AND device_id = ? AND (? IS NULL OR received_at < ?) ORDER BY received_at DESC LIMIT ?").bind(device.tenant_id, device.device_id, before, before, limit).all();
+  const rows = await env.DB.prepare("SELECT event_id, source_id, event_type, occurred_at, received_at, payload_json FROM events WHERE tenant_id = ? AND (? IS NULL OR received_at < ?) ORDER BY received_at DESC LIMIT ?").bind(device.tenant_id, before, before, limit).all();
   return response({ events: (rows.results || []).map(row => ({ ...row, payload: JSON.parse(row.payload_json), payload_json: undefined })), limit });
 }
 async function createProof(request, env, device) {
@@ -140,11 +144,11 @@ async function createProof(request, env, device) {
   return response({ proof_id: proofId, sha256: digest, byte_length: bytes.byteLength, created_at: now, integrity: "content-addressed" }, 201);
 }
 async function listProofs(env, device) {
-  const rows = await env.DB.prepare("SELECT proof_id, sha256, byte_length, created_at FROM proofs WHERE tenant_id = ? AND device_id = ? ORDER BY created_at DESC LIMIT 100").bind(device.tenant_id, device.device_id).all();
+  const rows = await env.DB.prepare("SELECT proof_id, sha256, byte_length, created_at FROM proofs WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 100").bind(device.tenant_id).all();
   return response({ proofs: rows.results || [] });
 }
 async function getProof(request, env, device, proofId) {
-  const record = await env.DB.prepare("SELECT object_key, sha256, byte_length, created_at FROM proofs WHERE proof_id = ? AND tenant_id = ? AND device_id = ?").bind(proofId, device.tenant_id, device.device_id).first();
+  const record = await env.DB.prepare("SELECT object_key, sha256, byte_length, created_at FROM proofs WHERE proof_id = ? AND tenant_id = ?").bind(proofId, device.tenant_id).first();
   if (!record) return fail(404, "PROOF_NOT_FOUND", "No proof exists for this device.");
   const object = await env.PROOFS.get(record.object_key);
   if (!object) return fail(503, "PROOF_OBJECT_MISSING", "Proof metadata exists but its stored object is unavailable.");
