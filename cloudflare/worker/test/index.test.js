@@ -177,6 +177,76 @@ describe("AgentScope hosted evidence API", () => {
     expect(proofQuery.sql).not.toContain("device_id = ?");
     expect(proofQuery.values).toEqual(["tn_fixture"]);
   });
+  it("requires both operator authorization and an active same-workspace device to claim a legacy workspace", async () => {
+    const fixture = env();
+    const workspaceId = "tn_" + "a".repeat(32);
+    const deviceToken = "d".repeat(64);
+    const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), b => b.toString(16).padStart(2, "0")).join("");
+    fixture.DB.prepare = sql => {
+      let args = [];
+      return {
+        bind(...values) { args = values; return this; },
+        async first() {
+          if (sql.includes("FROM devices")) return { device_id: "dv_legacy", tenant_id: workspaceId, revoked_at: null };
+          if (sql.includes("FROM tenants")) return { tenant_id: workspaceId, owner_token_hash: null };
+          return null;
+        },
+        async run() { fixture.statements.push({ sql, values: args }); return { success: true, meta: { changes: 1 } }; },
+        async all() { return { results: [] }; }
+      };
+    };
+    const denied = await worker.fetch(request("/v1/workspaces/" + workspaceId + "/claim", {
+      method: "POST", headers: { Authorization: "Bearer " + deviceToken }
+    }), fixture);
+    expect(denied.status).toBe(401);
+    const claimed = await worker.fetch(request("/v1/workspaces/" + workspaceId + "/claim", {
+      method: "POST", headers: { Authorization: "Bearer " + deviceToken, "x-enrollment-secret": "test-secret" }
+    }), fixture);
+    const body = await claimed.json();
+    expect(claimed.status).toBe(200);
+    expect(body.owner_token).toMatch(/^[a-f0-9]{64}$/);
+    const update = fixture.statements.find(x => x.sql.includes("UPDATE tenants SET owner_token_hash"));
+    expect(update.values[0]).toBe(await digest(body.owner_token));
+    expect(update.values[1]).toBe(workspaceId);
+  });
+  it("fails closed if the legacy owner claim update does not confirm exactly one row", async () => {
+    const fixture = env();
+    const workspaceId = "tn_" + "a".repeat(32);
+    fixture.DB.prepare = sql => ({
+      bind() { return this; },
+      async first() {
+        if (sql.includes("FROM devices")) return { device_id: "dv_legacy", tenant_id: workspaceId, revoked_at: null };
+        if (sql.includes("FROM tenants")) return { tenant_id: workspaceId, owner_token_hash: null };
+        return null;
+      },
+      async run() { return { success: true, meta: { changes: 0 } }; },
+      async all() { return { results: [] }; }
+    });
+    const res = await worker.fetch(request("/v1/workspaces/" + workspaceId + "/claim", {
+      method: "POST", headers: { Authorization: "Bearer " + "d".repeat(64), "x-enrollment-secret": "test-secret" }
+    }), fixture);
+    expect(res.status).toBe(409);
+    expect((await res.json()).owner_token).toBeUndefined();
+  });
+  it("requires the workspace owner credential to list devices", async () => {
+    const fixture = env();
+    const workspaceId = "tn_" + "a".repeat(32);
+    const owner = "c".repeat(64);
+    const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), b => b.toString(16).padStart(2, "0")).join("");
+    fixture.DB.prepare = sql => ({
+      bind() { return this; },
+      async first() { return { owner_token_hash: await digest(owner) }; },
+      async run() { return { success: true, meta: { changes: 1 } }; },
+      async all() { return { results: [{ device_id: "dv_1", label: "Host", revoked_at: null }] }; }
+    });
+    const denied = await worker.fetch(request("/v1/workspaces/" + workspaceId + "/devices"), fixture);
+    expect(denied.status).toBe(401);
+    const allowed = await worker.fetch(request("/v1/workspaces/" + workspaceId + "/devices", {
+      headers: { "x-workspace-owner": owner }
+    }), fixture);
+    expect(allowed.status).toBe(200);
+    expect((await allowed.json()).devices).toHaveLength(1);
+  });
   it("rejects unsupported methods", async () => {
     const res = await worker.fetch(request("/v1/events", { method: "DELETE" }), env());
     expect(res.status).toBe(405);
