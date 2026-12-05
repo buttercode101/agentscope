@@ -99,6 +99,10 @@ async function createProof(request, env, device) {
   await env.DB.prepare("INSERT OR IGNORE INTO proofs (proof_id, tenant_id, device_id, object_key, sha256, byte_length, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(proofId, device.tenant_id, device.device_id, key, digest, bytes.byteLength, now).run();
   return response({ proof_id: proofId, sha256: digest, byte_length: bytes.byteLength, created_at: now, integrity: "content-addressed" }, 201);
 }
+async function listProofs(env, device) {
+  const rows = await env.DB.prepare("SELECT proof_id, sha256, byte_length, created_at FROM proofs WHERE tenant_id = ? AND device_id = ? ORDER BY created_at DESC LIMIT 100").bind(device.tenant_id, device.device_id).all();
+  return response({ proofs: rows.results || [] });
+}
 async function getProof(request, env, device, proofId) {
   const record = await env.DB.prepare("SELECT object_key, sha256, byte_length, created_at FROM proofs WHERE proof_id = ? AND tenant_id = ? AND device_id = ?").bind(proofId, device.tenant_id, device.device_id).first();
   if (!record) return fail(404, "PROOF_NOT_FOUND", "No proof exists for this device.");
@@ -126,7 +130,7 @@ export default {
           if (!device || device.revoked_at) result = fail(401, "UNAUTHORIZED", "A valid device token is required.");
           else if (request.method === "POST" && url.pathname === "/v1/events") result = await ingestEvent(request, env, device);
           else if (request.method === "GET" && url.pathname === "/v1/events") result = await listEvents(request, env, device);
-          else if (request.method === "POST" && url.pathname === "/v1/proofs") result = await createProof(request, env, device);
+          else if (request.method === "POST" && url.pathname === "/v1/proofs") result = await createProof(request, env, device);\n          else if (request.method === "GET" && url.pathname === "/v1/proofs") result = await listProofs(env, device);
           else if (request.method === "GET" && /^\/v1\/proofs\/[A-Za-z0-9_-]+$/.test(url.pathname)) result = await getProof(request, env, device, url.pathname.split("/").pop());
           else result = fail(404, "NOT_FOUND", "No endpoint matches this request.");
         }
