@@ -93,7 +93,8 @@ async function createProof(request, env, device) {
   try { proof = JSON.parse(new TextDecoder().decode(bytes)); } catch { return fail(400, "INVALID_PROOF", "Proof bundle must be valid JSON."); }
   if (!proof || typeof proof !== "object" || Array.isArray(proof)) return fail(400, "INVALID_PROOF", "Proof bundle must be a JSON object.");
   const digest = await sha256(bytes);
-  const proofId = "pf_" + digest.slice(0, 32);
+  const proofScope = device.tenant_id + ":" + device.device_id + ":" + digest;
+  const proofId = "pf_" + (await sha256(proofScope)).slice(0, 32);
   const key = device.tenant_id + "/" + device.device_id + "/" + proofId + ".json";
   const now = new Date().toISOString();
   await env.PROOFS.put(key, bytes, { httpMetadata: { contentType: "application/json" }, customMetadata: { sha256: digest, tenant_id: device.tenant_id, device_id: device.device_id } });
