@@ -75,8 +75,7 @@ async function revokeDevice(env, device) {
   return response({ revoked: true, device_id: device.device_id, revoked_at: now, note: "This token can no longer access events or proofs. Workspace owner approval is required for replacement enrollment." });
 }
 async function enroll(request, env) {
-  if (!env.ENROLLMENT_SECRET) return fail(503, "ENROLLMENT_DISABLED", "Device enrollment is not configured.");
-  const bootstrapAuthorized = equalSecret(request.headers.get("X-Enrollment-Secret"), env.ENROLLMENT_SECRET);
+  const bootstrapAuthorized = Boolean(env.ENROLLMENT_SECRET) && equalSecret(request.headers.get("X-Enrollment-Secret"), env.ENROLLMENT_SECRET);
   let body;
   try { body = await readJson(request, 4096); }
   catch (error) {
