@@ -101,7 +101,16 @@ try {
     });
     if (overflow.overflow) throw new Error("Horizontal overflow at " + width + "px: " + JSON.stringify(overflow));
   }
-  console.log(JSON.stringify({ ok: true, viewports: [320, 375, 768, 1120], ownerDeviceList: true, ownerRevocation: true, oneTimeOwnerCredential: true, ownerCredentialNotPersisted: true, requests: calls.length }));
+  await page.setViewportSize({ width: 320, height: 812 });
+  await page.locator("#mobileMenu").click();
+  if (await page.locator("#mobileMenu").getAttribute("aria-expanded") !== "true") throw new Error("Mobile navigation did not open.");
+  await page.locator("#mobileMenu").click();
+  if (await page.locator("#mobileMenu").getAttribute("aria-expanded") !== "false") throw new Error("Mobile navigation did not close.");
+  await page.locator("#themeToggle").click();
+  if (await page.locator("html").getAttribute("data-theme") !== "dark") throw new Error("Dark theme did not activate.");
+  await page.locator("#themeToggle").click();
+  if (await page.locator("html").getAttribute("data-theme") !== "light") throw new Error("Light theme did not restore.");
+  console.log(JSON.stringify({ ok: true, viewports: [320, 375, 768, 1120], ownerDeviceList: true, ownerRevocation: true, oneTimeOwnerCredential: true, ownerCredentialNotPersisted: true, disconnectCleanup: true, mobileNavigation: true, themeToggle: true, requests: calls.length }));
 } finally {
   await browser.close();
   await new Promise(resolveClose => server.close(resolveClose));
