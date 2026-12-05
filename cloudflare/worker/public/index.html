@@ -57,6 +57,11 @@
 <script>
 (() => {
 const $ = id => document.getElementById(id);
+const savedTheme=localStorage.getItem("agentscope_theme");
+const initialTheme=savedTheme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+document.documentElement.dataset.theme=initialTheme;
+$("themeToggle").textContent=initialTheme==="dark"?"☼":"◐";
+$("themeToggle").onclick=()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=next;localStorage.setItem("agentscope_theme",next);$("themeToggle").textContent=next==="dark"?"☼":"◐"};
 let token = sessionStorage.getItem("agentscope_device_token") || "";
 let events = [], proofs = [], filter = "all", view = "overview";
 function toast(message){$("toast").textContent=message;$("toast").classList.remove("hidden");setTimeout(()=>$("toast").classList.add("hidden"),2600)}
