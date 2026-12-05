@@ -39,6 +39,10 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(base, { waitUntil: "networkidle" });
+  const initialTheme = await page.locator("html").getAttribute("data-theme");
+  await page.getByRole("button", { name: "Switch color theme" }).click();
+  const changedTheme = await page.locator("html").getAttribute("data-theme");
+  check(initialTheme !== changedTheme, "theme toggle should switch between light and dark");
   await page.getByRole("button", { name: /connect device/i }).first().click();
   check(await page.getByRole("dialog").isVisible(), "connect dialog should open");
   check(await page.getByLabel("Operator enrollment secret").isVisible(), "operator enrollment field should be available");
