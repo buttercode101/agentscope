@@ -85,8 +85,9 @@ describe("AgentScope hosted evidence API", () => {
     expect(body.warning).toContain("shown only once");
     expect(fixture.statements.some(x => x.sql.includes("INSERT INTO tenants"))).toBe(true);
   });
-  it("enrolls an additional device into an existing workspace", async () => {
+  it("enrolls an additional device using its owner credential even without the operator secret", async () => {
     const fixture = env();
+    fixture.ENROLLMENT_SECRET = undefined;
     const workspaceId = "tn_" + "a".repeat(32);
     fixture.DB.prepare = sql => {
       let args = [];
