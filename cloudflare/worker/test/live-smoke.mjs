@@ -48,6 +48,7 @@ try {
   check(await page.getByRole("dialog").isVisible(), "connect dialog should open");
   check(await page.getByLabel("Operator enrollment secret").isVisible(), "operator enrollment field should be available");
   check(await page.getByRole("button", { name: "Enroll device" }).isVisible(), "enrollment action should be available");
+  await page.locator("#cancelConnect").scrollIntoViewIfNeeded();
   await page.locator("#cancelConnect").click();
   await page.locator("#mobileMenu").click();
   check(await page.getByRole("menuitem", { name: "Activity" }).isVisible(), "mobile navigation menu should open");
