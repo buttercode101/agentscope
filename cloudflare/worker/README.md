@@ -12,7 +12,7 @@ This is the hosted companion to AgentScope's local-first CLI. It accepts explici
 - Events are append-only and idempotent by device/event ID. Supported event types are allow-listed.
 - Proof bundles are content-addressed, stored in R2, and checked against their recorded SHA-256 digest when downloaded.
 - Browser origins are denied unless listed in `ALLOWED_ORIGINS`. Native/local clients do not need CORS.
-- The service has no UI login, team invitations, billing, retention controls, owner credential rotation/recovery, or hosted agent execution yet. Do not market those as available.
+- The service has no UI login, team invitations, billing, retention controls, owner credential rotation, or hosted agent execution. Legacy workspaces can be claimed only through the operator recovery endpoint when an active device credential and the operator secret are both present.
 
 ## Provision
 
@@ -36,6 +36,6 @@ Never reuse another project's D1 database or R2 bucket. Never commit a real enro
 - `GET /v1/proofs` — authenticated device-scoped proof metadata list.
 - `GET /v1/proofs/<proof_id>` — authenticated proof download with digest verification.
 
-The workspace is served at `/`. It supports same-origin device enrollment, existing-token connection, event filtering, proof upload, and verified proof download. The operator enrollment secret is entered only for the enrollment request and is never stored in browser storage.
+The workspace is served at `/`. It supports same-origin device-token connection, event filtering, proof upload, and verified proof download. New workspace enrollment returns a one-time owner credential in addition to the device token. Existing workspace enrollment requires `X-Workspace-Owner`; the global operator secret cannot add devices to an already-owned workspace. Owner API operations are `GET /v1/workspaces/<workspace_id>/devices` and `POST /v1/workspaces/<workspace_id>/devices/<device_id>/revoke`, both with `X-Workspace-Owner`. The legacy recovery operation is `POST /v1/workspaces/<workspace_id>/claim` with both `Authorization: Bearer <active-device-token>` and `X-Enrollment-Secret`; it must be performed only by a trusted operator through a secure client, never by embedding the operator secret in the customer-facing browser UI. It returns a one-time owner credential only if the conditional database update confirms exactly one row was claimed.
 
 All API responses are JSON except proof downloads. Errors are structured and never include internal exception details.
