@@ -34,17 +34,19 @@ function authenticatedEnv() {
   const value = env();
   const token = "b".repeat(64);
   let proofRecord = null;
+  let revokedAt = null;
   value.DB.prepare = sql => {
     let args = [];
     return {
       bind(...values) { args = values; return this; },
       async first() {
-        if (sql.includes("FROM devices")) return { device_id: "dv_fixture", tenant_id: "tn_fixture", revoked_at: null };
+        if (sql.includes("FROM devices")) return { device_id: "dv_fixture", tenant_id: "tn_fixture", revoked_at: revokedAt };
         if (sql.includes("FROM proofs")) return proofRecord;
         return null;
       },
       async run() {
         value.statements.push({ sql, values: args });
+        if (sql.includes("UPDATE devices SET revoked_at")) revokedAt = args[0];
         if (sql.includes("INSERT OR IGNORE INTO proofs")) {
           proofRecord = { object_key: args[3], sha256: args[4], byte_length: args[5], created_at: args[6] };
         }
@@ -108,6 +110,10 @@ describe("AgentScope hosted evidence API", () => {
       x.sql.includes("UPDATE devices SET revoked_at") &&
       x.values[1] === "dv_fixture" && x.values[2] === "tn_fixture"
     )).toBe(true);
+    const afterRevoke = await worker.fetch(request("/v1/events", {
+      headers: { Authorization: "Bearer " + fixture.token }
+    }), fixture.value);
+    expect(afterRevoke.status).toBe(401);
   });
   it("rejects unsupported methods", async () => {
     const res = await worker.fetch(request("/v1/events", { method: "DELETE" }), env());
