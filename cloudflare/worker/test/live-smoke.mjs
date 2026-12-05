@@ -49,8 +49,11 @@ try {
   check(await page.getByRole("button", { name: "Enroll device" }).isVisible(), "enrollment action should be available");
   await page.getByRole("button", { name: "Cancel" }).click();
   await page.locator("#mobileMenu").click();
+  check(await page.getByRole("menuitem", { name: "Activity" }).isVisible(), "mobile navigation menu should open");
+  await page.getByRole("menuitem", { name: "Activity" }).click();
   check(await page.getByText("A record of every event.").isVisible(), "mobile activity navigation should update the view");
   await page.locator("#mobileMenu").click();
+  await page.getByRole("menuitem", { name: "Proof library" }).click();
   check(await page.getByText("Proofs you can verify.").isVisible(), "mobile proof navigation should update the view");
   check(pageErrors.length === 0, "browser runtime errors: " + pageErrors.join("; "));
 } finally {
