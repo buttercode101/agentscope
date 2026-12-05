@@ -7,6 +7,7 @@ from agentscope_cloud import (
     CloudError,
     claim_legacy_workspace,
     list_devices,
+    main,
     load_execution_events,
     revoke_device,
     rotate_owner_credential,
@@ -165,3 +166,23 @@ def test_owner_cli_credentials_and_ids_fail_closed():
         assert "AGENTSCOPE_OWNER_TOKEN" in str(exc)
     else:
         raise AssertionError("missing owner credential should be rejected")
+
+
+def test_cli_owner_rotation_reads_secret_from_environment(monkeypatch, capsys):
+    workspace = "tn_" + "a" * 32
+    owner = "c" * 64
+    replacement = "e" * 64
+    captured = []
+    monkeypatch.setenv("AGENTSCOPE_CLOUD_URL", "https://cloud.example")
+    monkeypatch.setenv("AGENTSCOPE_OWNER_TOKEN", owner)
+
+    def fake_urlopen(request, timeout):
+        captured.append(request)
+        return FakeResponse({"tenant_id": workspace, "owner_token": replacement})
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    assert main(["rotate-owner", "--workspace", workspace]) == 0
+    assert replacement in capsys.readouterr().out
+    headers = {key.lower(): value for key, value in captured[0].header_items()}
+    assert headers["x-workspace-owner"] == owner
+    assert captured[0].full_url.endswith(f"/v1/workspaces/{workspace}/owner/rotate")
