@@ -42,6 +42,7 @@ Do **not** deploy version 18 until a real authenticated production round-trip ca
 - Submit an authenticated event and retrieve it from the workspace timeline.
 - Upload a proof bundle, retrieve it, and verify the returned digest.
 - Exercise owner-authenticated device listing and revocation.
+- Rotate the workspace owner credential, verify the old credential is rejected, and verify the one-time replacement works.
 - Exercise legacy claim only against a deliberately unowned test workspace, using both an active device credential and the operator secret.
 - Remove temporary test rows and proof objects, then verify cleanup.
 
