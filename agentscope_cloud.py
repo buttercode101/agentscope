@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 
 DEFAULT_ENDPOINT = "https://agentscope-evidence-api.buttercoder-dev.workers.dev"
-USER_AGENT = "AgentScope-Cloud/0.1 (+https://github.com/buttercode101/agentscope)"
+USER_AGENT = "AgentScope-Cloud/0.1.0 (+https://github.com/buttercode101/agentscope)"
 
 
 class CloudError(RuntimeError):
