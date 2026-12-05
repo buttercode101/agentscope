@@ -40,6 +40,10 @@ await page.route("**/v1/**", async route => {
       warning: "shown only once"
     } });
   }
+  if (url.pathname.endsWith("/owner/rotate")) {
+    ownerHeaders.push(headers["x-workspace-owner"] || "");
+    return route.fulfill({ json: { tenant_id: "tn_" + "a".repeat(32), owner_token: "e".repeat(64), warning: "shown once" } });
+  }
   if (url.pathname.endsWith("/devices")) {
     ownerHeaders.push(headers["x-workspace-owner"] || "");
     return route.fulfill({ json: { devices: [
@@ -67,6 +71,11 @@ try {
   page.once("dialog", dialog => dialog.accept());
   await page.locator('[data-revoke-device="dv_' + "b".repeat(32) + '"]').click();
   if (!ownerHeaders.length || ownerHeaders.some(value => value !== "c".repeat(64))) throw new Error("Owner credential was not attached to owner API calls.");
+  await page.locator("#rotateOwner").click();
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#rotatedOwnerWrap").waitFor({ state: "visible" });
+  if ((await page.locator("#rotatedOwnerToken").inputValue()) !== "e".repeat(64)) throw new Error("Replacement owner credential was not surfaced.");
+  if (ownerHeaders.at(-2) !== "c".repeat(64) || ownerHeaders.at(-1) !== "e".repeat(64)) throw new Error("Owner rotation did not switch subsequent requests to the replacement credential.");
 
   await page.locator("#connectBtn").click();
   await page.locator("#enrollmentSecret").fill("operator-test-secret");
@@ -81,9 +90,11 @@ try {
     ownerInput: document.querySelector("#ownerCredential").value,
     ownerOutput: document.querySelector("#issuedOwnerToken").value,
     ownerOutputHidden: document.querySelector("#issuedOwnerWrap").classList.contains("hidden"),
+    rotatedOwner: document.querySelector("#rotatedOwnerToken").value,
+    rotatedOwnerHidden: document.querySelector("#rotatedOwnerWrap").classList.contains("hidden"),
     deviceToken: sessionStorage.getItem("agentscope_device_token")
   }));
-  if (cleared.ownerInput || cleared.ownerOutput || !cleared.ownerOutputHidden || cleared.deviceToken) throw new Error("Disconnect did not clear credential material.");
+  if (cleared.ownerInput || cleared.ownerOutput || !cleared.ownerOutputHidden || cleared.rotatedOwner || !cleared.rotatedOwnerHidden || cleared.deviceToken) throw new Error("Disconnect did not clear credential material.");
   if (pageErrors.length) throw new Error("Browser page errors: " + pageErrors.join("; "));
   if (!calls.some(call => call.path === "/v1/devices/enroll")) throw new Error("Enrollment path was not exercised.");
   const persistedOwner = await page.evaluate(() => ({
@@ -117,7 +128,7 @@ try {
   if (await page.locator("html").getAttribute("data-theme") !== "dark") throw new Error("Dark theme did not activate.");
   await page.locator("#themeToggle").click();
   if (await page.locator("html").getAttribute("data-theme") !== "light") throw new Error("Light theme did not restore.");
-  console.log(JSON.stringify({ ok: true, viewports: [320, 375, 768, 1120], ownerDeviceList: true, ownerRevocation: true, oneTimeOwnerCredential: true, ownerCredentialNotPersisted: true, disconnectCleanup: true, mobileNavigation: true, themeToggle: true, requests: calls.length }));
+  console.log(JSON.stringify({ ok: true, viewports: [320, 375, 768, 1120], ownerDeviceList: true, ownerRevocation: true, ownerCredentialRotation: true, oneTimeOwnerCredential: true, ownerCredentialNotPersisted: true, disconnectCleanup: true, mobileNavigation: true, themeToggle: true, requests: calls.length }));
 } finally {
   await browser.close();
   await new Promise(resolveClose => server.close(resolveClose));
