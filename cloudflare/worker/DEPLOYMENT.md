@@ -35,6 +35,10 @@ The current branch revision `04b7e61a7f5ef722a950f7f552093a6599aeccf2` passed bo
 
 A temporary acceptance Worker was created with a test-only bootstrap secret, then disabled and deleted because this environment could not invoke the public Workers URL. It used the production D1/R2 bindings but no request reached it; the production D1 remains empty. No temporary Worker remains.
 
+## Isolated acceptance environment constraint
+
+The Cloudflare account currently has 10 D1 databases, at the account limit, and there is no dedicated AgentScope staging database. A separate D1 could not be provisioned. Cloudflare Version URLs execute an uploaded Worker version against that version's production bindings; they are not isolated test environments. Version URLs therefore remain disabled rather than using production D1/R2 for write tests. Use a Cloudflare Worker Preview with dedicated test bindings when an isolated D1 slot is available.
+
 ## Release gate
 
 Do **not** deploy version 19 until a real authenticated production round-trip can be executed and verified. The release check must cover:
