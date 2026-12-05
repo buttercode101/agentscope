@@ -13,7 +13,7 @@ function fail(status, code, message) {
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
-  if (!origin || origin === new URL(request.url).origin || allowed.includes(origin)) return origin ? { "access-control-allow-origin": origin, "vary": "Origin", "access-control-allow-headers": "authorization,content-type,x-enrollment-secret", "access-control-allow-methods": "GET,POST,OPTIONS" } : {};
+  if (!origin || origin === new URL(request.url).origin || allowed.includes(origin)) return origin ? { "access-control-allow-origin": origin, "vary": "Origin", "access-control-allow-headers": "authorization,content-type,x-enrollment-secret,x-workspace-owner", "access-control-allow-methods": "GET,POST,OPTIONS" } : {};
   return null;
 }
 async function sha256(value) {
@@ -57,6 +57,12 @@ async function readJson(request, limit) {
   const bytes = await readBody(request, limit);
   try { return JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new Error("INVALID_JSON"); }
 }
+async function authenticateOwner(request, env, tenantId) {
+  const match = /^([a-f0-9]{64})$/.exec(request.headers.get("X-Workspace-Owner") || "");
+  if (!match) return false;
+  const row = await env.DB.prepare("SELECT owner_token_hash FROM tenants WHERE tenant_id = ?").bind(tenantId).first();
+  return Boolean(row?.owner_token_hash && equalSecret(await sha256(match[1]), row.owner_token_hash));
+}
 async function authenticate(request, env) {
   const match = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get("Authorization") || "");
   if (!match) return null;
@@ -66,11 +72,10 @@ async function authenticate(request, env) {
 async function revokeDevice(env, device) {
   const now = new Date().toISOString();
   await env.DB.prepare("UPDATE devices SET revoked_at = ? WHERE device_id = ? AND tenant_id = ? AND revoked_at IS NULL").bind(now, device.device_id, device.tenant_id).run();
-  return response({ revoked: true, device_id: device.device_id, revoked_at: now, note: "This token can no longer access events or proofs. Re-enrollment requires the operator secret." });
+  return response({ revoked: true, device_id: device.device_id, revoked_at: now, note: "This token can no longer access events or proofs. Workspace owner approval is required for replacement enrollment." });
 }
 async function enroll(request, env) {
-  if (!env.ENROLLMENT_SECRET) return fail(503, "ENROLLMENT_DISABLED", "Device enrollment is not configured.");
-  if (!equalSecret(request.headers.get("X-Enrollment-Secret"), env.ENROLLMENT_SECRET)) return fail(401, "INVALID_ENROLLMENT_SECRET", "Enrollment credentials were not accepted.");
+  const bootstrapAuthorized = Boolean(env.ENROLLMENT_SECRET) && equalSecret(request.headers.get("X-Enrollment-Secret"), env.ENROLLMENT_SECRET);
   let body;
   try { body = await readJson(request, 4096); }
   catch (error) {
@@ -80,12 +85,16 @@ async function enroll(request, env) {
   if (!body || typeof body !== "object" || Array.isArray(body) || (body.label !== undefined && (typeof body.label !== "string" || body.label.length > 80)) || (body.workspace_id !== undefined && (typeof body.workspace_id !== "string" || !/^tn_[a-f0-9]{32}$/.test(body.workspace_id)))) return fail(400, "INVALID_ENROLLMENT", "Provide an optional device label and a valid existing workspace ID.");
   let tenantId = body.workspace_id || "";
   let createWorkspace = false;
+  let ownerToken = "";
   if (tenantId) {
-    const workspace = await env.DB.prepare("SELECT tenant_id FROM tenants WHERE tenant_id = ?").bind(tenantId).first();
+    const workspace = await env.DB.prepare("SELECT tenant_id, owner_token_hash FROM tenants WHERE tenant_id = ?").bind(tenantId).first();
     if (!workspace) return fail(404, "WORKSPACE_NOT_FOUND", "The requested workspace does not exist.");
+    if (!workspace.owner_token_hash || !await authenticateOwner(request, env, tenantId)) return fail(403, "WORKSPACE_OWNER_REQUIRED", "A valid workspace owner credential is required to enroll another device.");
   } else {
+    if (!bootstrapAuthorized) return fail(401, "INVALID_ENROLLMENT_SECRET", "Enrollment credentials were not accepted.");
     tenantId = randomId("tn_");
     createWorkspace = true;
+    ownerToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
   }
   const deviceId = randomId("dv_");
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
@@ -93,13 +102,55 @@ async function enroll(request, env) {
   const deviceInsert = env.DB.prepare("INSERT INTO devices (device_id, tenant_id, token_hash, label, created_at) VALUES (?, ?, ?, ?, ?)").bind(deviceId, tenantId, await sha256(token), body.label || "New device", now);
   if (createWorkspace) {
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO tenants (tenant_id, created_at) VALUES (?, ?)").bind(tenantId, now),
+      env.DB.prepare("INSERT INTO tenants (tenant_id, created_at, owner_token_hash) VALUES (?, ?, ?)").bind(tenantId, now, await sha256(ownerToken)),
       deviceInsert
     ]);
   } else {
     await deviceInsert.run();
   }
-  return response({ tenant_id: tenantId, device_id: deviceId, access_token: token, created_at: now, warning: "Store this token securely. It is shown only once." }, 201);
+  return response({ tenant_id: tenantId, device_id: deviceId, access_token: token, ...(ownerToken ? { owner_token: ownerToken } : {}), created_at: now, warning: "Store these credentials securely. They are shown only once." }, 201);
+}
+async function claimLegacyWorkspace(request, env, tenantId) {
+  if (!env.ENROLLMENT_SECRET || !equalSecret(request.headers.get("X-Enrollment-Secret"), env.ENROLLMENT_SECRET)) return fail(401, "INVALID_ENROLLMENT_SECRET", "Operator recovery authorization was not accepted.");
+  const device = await authenticate(request, env);
+  if (!device || device.revoked_at || device.tenant_id !== tenantId) return fail(401, "WORKSPACE_DEVICE_REQUIRED", "An active device from this workspace is required.");
+  const current = await env.DB.prepare("SELECT owner_token_hash FROM tenants WHERE tenant_id = ?").bind(tenantId).first();
+  if (!current) return fail(404, "WORKSPACE_NOT_FOUND", "The requested workspace does not exist.");
+  if (current.owner_token_hash) return fail(409, "WORKSPACE_ALREADY_CLAIMED", "This workspace already has an owner credential.");
+  const ownerToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
+  const result = await env.DB.prepare("UPDATE tenants SET owner_token_hash = ? WHERE tenant_id = ? AND owner_token_hash IS NULL").bind(await sha256(ownerToken), tenantId).run();
+  if (!result.success || result.meta?.changes !== 1) return fail(409, "WORKSPACE_ALREADY_CLAIMED", "The workspace could not be claimed; it may already have an owner. No credential was issued.");
+  return response({ tenant_id: tenantId, owner_token: ownerToken, warning: "This owner credential is shown once. Store it securely; it cannot be retrieved." });
+}
+async function rotateOwnerCredential(request, env, tenantId) {
+  const match = /^([a-f0-9]{64})$/.exec(request.headers.get("X-Workspace-Owner") || "");
+  if (!match) return fail(401, "WORKSPACE_OWNER_UNAUTHORIZED", "A valid workspace owner credential is required.");
+  const currentHash = await sha256(match[1]);
+  const workspace = await env.DB.prepare("SELECT owner_token_hash FROM tenants WHERE tenant_id = ?").bind(tenantId).first();
+  if (!workspace?.owner_token_hash || !equalSecret(currentHash, workspace.owner_token_hash)) {
+    return fail(401, "WORKSPACE_OWNER_UNAUTHORIZED", "A valid workspace owner credential is required.");
+  }
+  const nextToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
+  const result = await env.DB.prepare("UPDATE tenants SET owner_token_hash = ? WHERE tenant_id = ? AND owner_token_hash = ?")
+    .bind(await sha256(nextToken), tenantId, currentHash).run();
+  if (!result.success || result.meta?.changes !== 1) {
+    return fail(409, "OWNER_CREDENTIAL_ROTATION_CONFLICT", "The owner credential changed before rotation completed. No new credential was issued.");
+  }
+  return response({ tenant_id: tenantId, owner_token: nextToken, warning: "The previous owner credential is now invalid. This replacement is shown only once." });
+}
+async function ownerDevices(request, env, tenantId) {
+  if (!await authenticateOwner(request, env, tenantId)) return fail(401, "WORKSPACE_OWNER_UNAUTHORIZED", "A valid workspace owner credential is required.");
+  const rows = await env.DB.prepare("SELECT device_id, label, created_at, revoked_at FROM devices WHERE tenant_id = ? ORDER BY created_at DESC").bind(tenantId).all();
+  return response({ devices: rows.results || [] });
+}
+async function ownerRevokeDevice(request, env, tenantId, deviceId) {
+  if (!await authenticateOwner(request, env, tenantId)) return fail(401, "WORKSPACE_OWNER_UNAUTHORIZED", "A valid workspace owner credential is required.");
+  const device = await env.DB.prepare("SELECT device_id, revoked_at FROM devices WHERE device_id = ? AND tenant_id = ?").bind(deviceId, tenantId).first();
+  if (!device) return fail(404, "DEVICE_NOT_FOUND", "No device exists in this workspace.");
+  if (device.revoked_at) return response({ revoked: true, device_id: deviceId, already_revoked: true });
+  const now = new Date().toISOString();
+  await env.DB.prepare("UPDATE devices SET revoked_at = ? WHERE device_id = ? AND tenant_id = ? AND revoked_at IS NULL").bind(now, deviceId, tenantId).run();
+  return response({ revoked: true, device_id: deviceId, revoked_at: now });
 }
 async function ingestEvent(request, env, device) {
   let body;
@@ -177,6 +228,18 @@ export default {
       if (request.method === "GET" && url.pathname === "/") result = new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" } });
       else if (request.method === "GET" && url.pathname === "/healthz") result = response({ status: "ok", service: "agentscope-evidence", version: "v1" });
       else if (request.method === "POST" && url.pathname === "/v1/devices/enroll") result = await enroll(request, env);
+      else if (request.method === "POST" && /^\/v1\/workspaces\/[A-Za-z0-9_-]+\/claim$/.test(url.pathname)) {
+        result = await claimLegacyWorkspace(request, env, url.pathname.split("/")[3]);
+      }
+      else if (request.method === "POST" && /^\/v1\/workspaces\/[A-Za-z0-9_-]+\/owner\/rotate$/.test(url.pathname)) {
+        result = await rotateOwnerCredential(request, env, url.pathname.split("/")[3]);
+      }
+      else if ((request.method === "GET" || request.method === "POST") && /^\/v1\/workspaces\/[A-Za-z0-9_-]+\/devices(?:\/[A-Za-z0-9_-]+\/revoke)?$/.test(url.pathname)) {
+        const parts = url.pathname.split("/");
+        const tenantId = parts[3];
+        const deviceId = parts[5];
+        result = request.method === "GET" && !deviceId ? await ownerDevices(request, env, tenantId) : request.method === "POST" && deviceId ? await ownerRevokeDevice(request, env, tenantId, deviceId) : fail(405, "METHOD_NOT_ALLOWED", "Method not allowed.");
+      }
       else if (url.pathname.startsWith("/v1/")) {
         if (!["GET", "POST"].includes(request.method)) result = fail(405, "METHOD_NOT_ALLOWED", "Method not allowed.");
         else {

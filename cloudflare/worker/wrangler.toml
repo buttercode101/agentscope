@@ -2,6 +2,7 @@ name = "agentscope-evidence-api"
 main = "src/index.js"
 compatibility_date = "2026-12-05"
 workers_dev = true
+preview_urls = false
 
 [[d1_databases]]
 binding = "DB"

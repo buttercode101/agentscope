@@ -120,9 +120,8 @@ The demo run is sample data, not a live verification of an external system. A va
 AgentScope now has an optional Cloudflare-hosted evidence workspace: [Open AgentScope Cloud](https://agentscope-evidence-api.buttercoder-dev.workers.dev/). It accepts explicit device event submissions and Habitat proof bundles; it does not execute agents or silently upload local data.
 
 1. Open the workspace and choose **Connect device → Enroll device**.
-2. Enter the operator enrollment secret supplied privately to the workspace owner. The secret is sent only for enrollment and is not saved in browser storage.
-3. Copy the one-time device token and store it securely on the machine running AgentScope.
-4. Install the package and set the token in the environment:
+2. For a new workspace, enter the operator enrollment secret in the enrollment flow. The API returns a one-time device token and a separate one-time workspace owner credential; store both securely. The operator secret is not saved in browser storage.
+3. Install the package and set the device token in the environment:
 
 ```bash
 pip install -e .
@@ -139,7 +138,20 @@ agentscope-cloud sync --config config.example.json --limit 100
 agentscope-cloud upload-proof proof.json
 ```
 
-The execution adapter opens SQLite in read-only mode and uses stable event IDs so repeated syncs are idempotent. Proof uploads are limited to 2 MiB and are checked against their SHA-256 digest when downloaded. The hosted workspace supports multiple enrolled devices in one shared evidence workspace using an existing workspace ID plus the operator enrollment secret. Every device token is tenant-scoped, and events/proofs are visible to all devices in that workspace. It still does not provide end-user accounts, invitations, billing, owner-managed device administration, retention settings, or remote agent execution. A connected device can revoke its own token with the **Revoke device** action in the workspace (or `POST /v1/devices/revoke`); this immediately blocks further API access for that credential. Re-enrollment still requires the operator secret. Keep the local CLI usable without the hosted service.
+The execution adapter opens SQLite in read-only mode and uses stable event IDs so repeated syncs are idempotent. Proof uploads are limited to 2 MiB and are checked against their SHA-256 digest when downloaded. The client sends a descriptive User-Agent because Cloudflare's [workers.dev Browser Integrity Check](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/#browser-integrity-check-on-workersdev) can reject default Python urllib user agents before a request reaches the Worker. Every device token is tenant-scoped, and events/proofs are visible to devices in that workspace. Adding a device to an existing workspace requires its owner credential (`X-Workspace-Owner`), not the global operator secret. Workspace owners can list devices, revoke devices, and rotate the owner credential; rotation invalidates the previous credential and returns a one-time replacement. A connected device can also revoke itself with `POST /v1/devices/revoke`.
+
+For CLI owner administration, keep the owner credential in an environment variable rather than a command-line argument:
+
+```bash
+export AGENTSCOPE_OWNER_TOKEN="<your-workspace-owner-credential>"
+agentscope-cloud list-devices --workspace "<workspace-id>"
+agentscope-cloud revoke-device --workspace "<workspace-id>" --device "<device-id>"
+agentscope-cloud rotate-owner --workspace "<workspace-id>"
+```
+
+Legacy workspaces created before owner credentials were introduced require a one-time, operator-assisted claim using both an active device token and the operator secret. For that operation, set `AGENTSCOPE_ENROLLMENT_SECRET` in the trusted operator environment and run `agentscope-cloud claim-workspace --workspace "<workspace-id>"`; the device token is read from `AGENTSCOPE_DEVICE_TOKEN`. Store the returned owner credential securely. Do not place owner or operator credentials in shell history, source control, URLs, or logs.
+
+The service still does not provide end-user accounts, invitations, billing, retention settings, or remote agent execution. Keep the local CLI usable without the hosted service.
 
 ## Scope
 
