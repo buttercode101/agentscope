@@ -52,7 +52,7 @@ function authenticatedEnv() {
         }
         return { success: true };
       },
-      async all() { return { results: [] }; }
+      async all() { value.statements.push({ sql, values: args }); return { results: [] }; }
     };
   };
   return { value, token };
