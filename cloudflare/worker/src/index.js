@@ -1,5 +1,5 @@
 import { APP_HTML } from "./ui.js";
-const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY" };
 const MAX_EVENT_BYTES = 64 * 1024;
 const MAX_PROOF_BYTES = 2 * 1024 * 1024;
 const EVENT_TYPES = new Set(["agent.run.started", "agent.run.completed", "agent.run.failed", "agent.tool.called", "agent.signal.raised", "agent.signal.resolved", "habitat.claim.recorded", "habitat.proof.created"]);
@@ -122,7 +122,7 @@ export default {
     const url = new URL(request.url);
     try {
       let result;
-      if (request.method === "GET" && url.pathname === "/") result = new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY" } });
+      if (request.method === "GET" && url.pathname === "/") result = new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" } });
       else if (request.method === "GET" && url.pathname === "/healthz") result = response({ status: "ok", service: "agentscope-evidence", version: "v1" });
       else if (request.method === "POST" && url.pathname === "/v1/devices/enroll") result = await enroll(request, env);
       else if (url.pathname.startsWith("/v1/")) {
