@@ -1,0 +1,17 @@
+name = "agentscope-evidence-api"
+main = "src/index.js"
+compatibility_date = "2026-12-05"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "agentscope-evidence"
+database_id = "046f5da5-9010-4987-b469-483da8833faa"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "PROOFS"
+bucket_name = "agentscope-proof-bundles"
+
+[vars]
+ALLOWED_ORIGINS = ""
