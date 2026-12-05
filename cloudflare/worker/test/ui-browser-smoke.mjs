@@ -75,6 +75,7 @@ try {
   await page.locator("#rotateOwner").click();
   await page.locator("#rotatedOwnerWrap").waitFor({ state: "visible" });
   if ((await page.locator("#rotatedOwnerToken").inputValue()) !== "e".repeat(64)) throw new Error("Replacement owner credential was not surfaced.");
+  if (await page.locator("#ownerCredential").inputValue()) throw new Error("The superseded owner credential remained in the connection form.");
   if (ownerHeaders.at(-2) !== "c".repeat(64) || ownerHeaders.at(-1) !== "e".repeat(64)) throw new Error("Owner rotation did not switch subsequent requests to the replacement credential.");
 
   await page.locator("#connectBtn").click();
