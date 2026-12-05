@@ -23,5 +23,7 @@ jobs:
           cache: npm
           cache-dependency-path: cloudflare/worker/package.json
       - run: npm install --no-package-lock
+      - run: npm audit --json > npm-audit.json || true
+      - run: node -e "const a=require('./npm-audit.json'); console.log(JSON.stringify(a.vulnerabilities || {}, null, 2))"
       - run: npm run typecheck
       - run: npm test
