@@ -247,6 +247,34 @@ describe("AgentScope hosted evidence API", () => {
     expect(allowed.status).toBe(200);
     expect((await allowed.json()).devices).toHaveLength(1);
   });
+  it("does not let an owner revoke a device outside the addressed workspace", async () => {
+    const fixture = env();
+    const workspaceId = "tn_" + "a".repeat(32);
+    const otherDeviceId = "dv_" + "b".repeat(32);
+    const owner = "c".repeat(64);
+    const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), b => b.toString(16).padStart(2, "0")).join("");
+    let scopedLookup;
+    fixture.DB.prepare = sql => ({
+      bind(...args) { if (sql.includes("FROM tenants")) this.tenant = args[0]; if (sql.includes("FROM devices")) scopedLookup = args; return this; },
+      async first() {
+        if (sql.includes("FROM tenants")) return { owner_token_hash: await digest(owner) };
+        if (sql.includes("FROM devices")) return null;
+        return null;
+      },
+      async run() { return { success: true, meta: { changes: 1 } }; },
+      async all() { return { results: [] }; }
+    });
+    const deviceCredentialAttempt = await worker.fetch(request("/v1/workspaces/" + workspaceId + "/devices/" + otherDeviceId + "/revoke", {
+      method: "POST", headers: { Authorization: "Bearer " + "d".repeat(64) }
+    }), fixture);
+    expect(deviceCredentialAttempt.status).toBe(401);
+    const res = await worker.fetch(request("/v1/workspaces/" + workspaceId + "/devices/" + otherDeviceId + "/revoke", {
+      method: "POST", headers: { "x-workspace-owner": owner }
+    }), fixture);
+    expect(res.status).toBe(404);
+    expect(scopedLookup).toEqual([otherDeviceId, workspaceId]);
+    expect(fixture.statements.some(x => x.sql.includes("UPDATE devices SET revoked_at"))).toBe(false);
+  });
   it("renders owner credential capture and workspace device management without persisting owner secrets", () => {
     expect(APP_HTML).toContain('id="ownerCredential"');
     expect(APP_HTML).toContain('id="issuedOwnerToken"');
