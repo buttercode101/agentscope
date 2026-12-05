@@ -229,6 +229,55 @@ describe("AgentScope hosted evidence API", () => {
     expect(res.status).toBe(409);
     expect((await res.json()).owner_token).toBeUndefined();
   });
+  it("rotates a workspace owner credential and invalidates the previous hash", async () => {
+    const fixture = env();
+    const workspaceId = "tn_" + "a".repeat(32);
+    const owner = "c".repeat(64);
+    const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), b => b.toString(16).padStart(2, "0")).join("");
+    let update;
+    fixture.DB.prepare = sql => {
+      let args = [];
+      return {
+        bind(...values) { args = values; return this; },
+        async first() { return sql.includes("FROM tenants") ? { owner_token_hash: await digest(owner) } : null; },
+        async run() { if (sql.includes("UPDATE tenants SET owner_token_hash")) update = { sql, args }; return { success: true, meta: { changes: 1 } }; },
+        async all() { return { results: [] }; }
+      };
+    };
+    const denied = await worker.fetch(request("/v1/workspaces/" + workspaceId + "/owner/rotate", {
+      method: "POST", headers: { "x-workspace-owner": "d".repeat(64) }
+    }), fixture);
+    expect(denied.status).toBe(401);
+    expect(update).toBeUndefined();
+
+    const rotated = await worker.fetch(request("/v1/workspaces/" + workspaceId + "/owner/rotate", {
+      method: "POST", headers: { "x-workspace-owner": owner }
+    }), fixture);
+    const body = await rotated.json();
+    expect(rotated.status).toBe(200);
+    expect(body.owner_token).toMatch(/^[a-f0-9]{64}$/);
+    expect(body.owner_token).not.toBe(owner);
+    expect(body.warning).toContain("previous owner credential is now invalid");
+    expect(update.sql).toContain("WHERE tenant_id = ? AND owner_token_hash = ?");
+    expect(update.args).toEqual([await digest(body.owner_token), workspaceId, await digest(owner)]);
+  });
+  it("does not issue a replacement owner credential when rotation loses a race", async () => {
+    const fixture = env();
+    const workspaceId = "tn_" + "a".repeat(32);
+    const owner = "c".repeat(64);
+    const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), b => b.toString(16).padStart(2, "0")).join("");
+    fixture.DB.prepare = sql => ({
+      bind() { return this; },
+      async first() { return sql.includes("FROM tenants") ? { owner_token_hash: await digest(owner) } : null; },
+      async run() { return { success: true, meta: { changes: 0 } }; },
+      async all() { return { results: [] }; }
+    });
+    const res = await worker.fetch(request("/v1/workspaces/" + workspaceId + "/owner/rotate", {
+      method: "POST", headers: { "x-workspace-owner": owner }
+    }), fixture);
+    expect(res.status).toBe(409);
+    expect((await res.json()).owner_token).toBeUndefined();
+  });
   it("requires the workspace owner credential to list devices", async () => {
     const fixture = env();
     const workspaceId = "tn_" + "a".repeat(32);
