@@ -122,6 +122,22 @@ async function claimLegacyWorkspace(request, env, tenantId) {
   if (!result.success || result.meta?.changes !== 1) return fail(409, "WORKSPACE_ALREADY_CLAIMED", "The workspace could not be claimed; it may already have an owner. No credential was issued.");
   return response({ tenant_id: tenantId, owner_token: ownerToken, warning: "This owner credential is shown once. Store it securely; it cannot be retrieved." });
 }
+async function rotateOwnerCredential(request, env, tenantId) {
+  const match = /^([a-f0-9]{64})$/.exec(request.headers.get("X-Workspace-Owner") || "");
+  if (!match) return fail(401, "WORKSPACE_OWNER_UNAUTHORIZED", "A valid workspace owner credential is required.");
+  const currentHash = await sha256(match[1]);
+  const workspace = await env.DB.prepare("SELECT owner_token_hash FROM tenants WHERE tenant_id = ?").bind(tenantId).first();
+  if (!workspace?.owner_token_hash || !equalSecret(currentHash, workspace.owner_token_hash)) {
+    return fail(401, "WORKSPACE_OWNER_UNAUTHORIZED", "A valid workspace owner credential is required.");
+  }
+  const nextToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
+  const result = await env.DB.prepare("UPDATE tenants SET owner_token_hash = ? WHERE tenant_id = ? AND owner_token_hash = ?")
+    .bind(await sha256(nextToken), tenantId, currentHash).run();
+  if (!result.success || result.meta?.changes !== 1) {
+    return fail(409, "OWNER_CREDENTIAL_ROTATION_CONFLICT", "The owner credential changed before rotation completed. No new credential was issued.");
+  }
+  return response({ tenant_id: tenantId, owner_token: nextToken, warning: "The previous owner credential is now invalid. This replacement is shown only once." });
+}
 async function ownerDevices(request, env, tenantId) {
   if (!await authenticateOwner(request, env, tenantId)) return fail(401, "WORKSPACE_OWNER_UNAUTHORIZED", "A valid workspace owner credential is required.");
   const rows = await env.DB.prepare("SELECT device_id, label, created_at, revoked_at FROM devices WHERE tenant_id = ? ORDER BY created_at DESC").bind(tenantId).all();
@@ -214,6 +230,9 @@ export default {
       else if (request.method === "POST" && url.pathname === "/v1/devices/enroll") result = await enroll(request, env);
       else if (request.method === "POST" && /^\/v1\/workspaces\/[A-Za-z0-9_-]+\/claim$/.test(url.pathname)) {
         result = await claimLegacyWorkspace(request, env, url.pathname.split("/")[3]);
+      }
+      else if (request.method === "POST" && /^\\/v1\\/workspaces\\/[A-Za-z0-9_-]+\\/owner\\/rotate$/.test(url.pathname)) {
+        result = await rotateOwnerCredential(request, env, url.pathname.split("/")[3]);
       }
       else if ((request.method === "GET" || request.method === "POST") && /^\/v1\/workspaces\/[A-Za-z0-9_-]+\/devices(?:\/[A-Za-z0-9_-]+\/revoke)?$/.test(url.pathname)) {
         const parts = url.pathname.split("/");
