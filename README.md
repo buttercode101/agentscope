@@ -138,7 +138,20 @@ agentscope-cloud sync --config config.example.json --limit 100
 agentscope-cloud upload-proof proof.json
 ```
 
-The execution adapter opens SQLite in read-only mode and uses stable event IDs so repeated syncs are idempotent. Proof uploads are limited to 2 MiB and are checked against their SHA-256 digest when downloaded. Every device token is tenant-scoped, and events/proofs are visible to devices in that workspace. Adding a device to an existing workspace requires its owner credential (`X-Workspace-Owner`), not the global operator secret. Workspace owners can list devices and revoke any device in their workspace through the owner API; a connected device can also revoke itself with `POST /v1/devices/revoke`. Legacy workspaces created before owner credentials were introduced require a one-time, operator-assisted claim using both an active device token and the operator secret. The service still does not provide end-user accounts, invitations, billing, owner credential rotation, retention settings, or remote agent execution. Keep the local CLI usable without the hosted service.
+The execution adapter opens SQLite in read-only mode and uses stable event IDs so repeated syncs are idempotent. Proof uploads are limited to 2 MiB and are checked against their SHA-256 digest when downloaded. Every device token is tenant-scoped, and events/proofs are visible to devices in that workspace. Adding a device to an existing workspace requires its owner credential (`X-Workspace-Owner`), not the global operator secret. Workspace owners can list devices, revoke devices, and rotate the owner credential; rotation invalidates the previous credential and returns a one-time replacement. A connected device can also revoke itself with `POST /v1/devices/revoke`.
+
+For CLI owner administration, keep the owner credential in an environment variable rather than a command-line argument:
+
+```bash
+export AGENTSCOPE_OWNER_TOKEN="<your-workspace-owner-credential>"
+agentscope-cloud list-devices --workspace "<workspace-id>"
+agentscope-cloud revoke-device --workspace "<workspace-id>" --device "<device-id>"
+agentscope-cloud rotate-owner --workspace "<workspace-id>"
+```
+
+Legacy workspaces created before owner credentials were introduced require a one-time, operator-assisted claim using both an active device token and the operator secret. For that operation, set `AGENTSCOPE_ENROLLMENT_SECRET` in the trusted operator environment and run `agentscope-cloud claim-workspace --workspace "<workspace-id>"`; the device token is read from `AGENTSCOPE_DEVICE_TOKEN`. Store the returned owner credential securely. Do not place owner or operator credentials in shell history, source control, URLs, or logs.
+
+The service still does not provide end-user accounts, invitations, billing, retention settings, or remote agent execution. Keep the local CLI usable without the hosted service.
 
 ## Scope
 
