@@ -77,8 +77,14 @@ try {
   if (persistedOwner.local || persistedOwner.session) throw new Error("Owner credential was persisted in browser storage.");
   for (const width of [320, 375, 768, 1120]) {
     await page.setViewportSize({ width, height: 812 });
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-    if (overflow) throw new Error("Horizontal overflow at " + width + "px.");
+    const overflow = await page.evaluate(() => {
+      const offenders = [...document.querySelectorAll("body *")].map(el => {
+        const rect = el.getBoundingClientRect();
+        return { tag: el.tagName, id: el.id, className: typeof el.className === "string" ? el.className : "", left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width), display: getComputedStyle(el).display };
+      }).filter(x => x.display !== "none" && (x.left < -1 || x.right > window.innerWidth + 1)).sort((a,b) => b.right - a.right).slice(0, 12);
+      return { overflow: document.documentElement.scrollWidth > window.innerWidth, scrollWidth: document.documentElement.scrollWidth, offenders };
+    });
+    if (overflow.overflow) throw new Error("Horizontal overflow at " + width + "px: " + JSON.stringify(overflow));
   }
   console.log(JSON.stringify({ ok: true, viewports: [320, 375, 768, 1120], ownerDeviceList: true, ownerRevocation: true, oneTimeOwnerCredential: true, ownerCredentialNotPersisted: true, requests: calls.length }));
 } finally {
