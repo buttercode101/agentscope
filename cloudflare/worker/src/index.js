@@ -231,7 +231,7 @@ export default {
       else if (request.method === "POST" && /^\/v1\/workspaces\/[A-Za-z0-9_-]+\/claim$/.test(url.pathname)) {
         result = await claimLegacyWorkspace(request, env, url.pathname.split("/")[3]);
       }
-      else if (request.method === "POST" && /^\\/v1\\/workspaces\\/[A-Za-z0-9_-]+\\/owner\\/rotate$/.test(url.pathname)) {
+      else if (request.method === "POST" && /^\/v1\/workspaces\/[A-Za-z0-9_-]+\/owner\/rotate$/.test(url.pathname)) {
         result = await rotateOwnerCredential(request, env, url.pathname.split("/")[3]);
       }
       else if ((request.method === "GET" || request.method === "POST") && /^\/v1\/workspaces\/[A-Za-z0-9_-]+\/devices(?:\/[A-Za-z0-9_-]+\/revoke)?$/.test(url.pathname)) {
