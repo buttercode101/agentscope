@@ -112,7 +112,7 @@ async function enroll(request, env) {
   return response({ tenant_id: tenantId, device_id: deviceId, access_token: token, ...(ownerToken ? { owner_token: ownerToken } : {}), created_at: now, warning: "Store these credentials securely. They are shown only once." }, 201);
 }
 async function claimLegacyWorkspace(request, env, tenantId) {
-  if (!equalSecret(request.headers.get("X-Enrollment-Secret"), env.ENROLLMENT_SECRET || "")) return fail(401, "INVALID_ENROLLMENT_SECRET", "Operator recovery authorization was not accepted.");
+  if (!env.ENROLLMENT_SECRET || !equalSecret(request.headers.get("X-Enrollment-Secret"), env.ENROLLMENT_SECRET)) return fail(401, "INVALID_ENROLLMENT_SECRET", "Operator recovery authorization was not accepted.");
   const device = await authenticate(request, env);
   if (!device || device.revoked_at || device.tenant_id !== tenantId) return fail(401, "WORKSPACE_DEVICE_REQUIRED", "An active device from this workspace is required.");
   const current = await env.DB.prepare("SELECT owner_token_hash FROM tenants WHERE tenant_id = ?").bind(tenantId).first();
@@ -120,7 +120,7 @@ async function claimLegacyWorkspace(request, env, tenantId) {
   if (current.owner_token_hash) return fail(409, "WORKSPACE_ALREADY_CLAIMED", "This workspace already has an owner credential.");
   const ownerToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
   const result = await env.DB.prepare("UPDATE tenants SET owner_token_hash = ? WHERE tenant_id = ? AND owner_token_hash IS NULL").bind(await sha256(ownerToken), tenantId).run();
-  if (!result.success || result.meta?.changes === 0) return fail(409, "WORKSPACE_ALREADY_CLAIMED", "Another recovery request already claimed this workspace.");
+  if (!result.success || result.meta?.changes !== 1) return fail(409, "WORKSPACE_ALREADY_CLAIMED", "The workspace could not be claimed; it may already have an owner. No credential was issued.");
   return response({ tenant_id: tenantId, owner_token: ownerToken, warning: "This owner credential is shown once. Store it securely; it cannot be retrieved." });
 }
 async function ownerDevices(request, env, tenantId) {
