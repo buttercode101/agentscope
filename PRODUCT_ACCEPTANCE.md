@@ -29,11 +29,11 @@ AgentScope remains local-first. Its CLI reads configured agent sources and gener
 
 ### Hosted acceptance evidence
 
-- Cloudflare Worker source and UI module passed Node syntax checks and **11 Worker tests** in GitHub Actions, including operator-gated enrollment, authenticated event ingestion, proof upload/download digest verification, and streaming body-size rejection.
+- Cloudflare Worker source and UI module passed Node syntax checks and **15 Worker tests** in GitHub Actions, including operator-gated enrollment, authenticated event ingestion, proof upload/download digest verification, and streaming body-size rejection.
 - The full Python suite, including the new cloud publisher tests and CLI entry-point checks, passed **167 tests** on main.
 - Cloudflare worker dependency audit passed with **zero moderate-or-higher advisories** after upgrading and pinning Vitest.
 - Existing AgentScope responsive browser acceptance also passed on the same main revision.
-- The live production smoke suite passed against the deployed workers.dev URL, including responsive layouts, theme switching, enrollment dialog open/dismiss, mobile navigation, connected-device revocation flow, and zero uncaught browser page errors. The latest enrollment-dialog syntax fix is deployed as `efc5a3549ae64b079206d1e3496bb8c0`; the live production browser acceptance run passed against that deployment.
+- The live production smoke suite passed against deployment `efc5a3549ae64b079206d1e3496bb8c0`, including responsive layouts, theme switching, enrollment dialog open/dismiss, mobile navigation, the connected-device revocation UI flow (API mocked for browser interaction), and zero uncaught browser page errors.
 - Live smoke covered `/healthz`, unauthenticated API rejection, disallowed-origin rejection, page delivery, responsive widths 320, 360, 375, 390, 430, 640, 768, 1024, 1280 and 1440 px, enrollment dialog visibility, light/dark theme switching, mobile dropdown navigation, and zero uncaught browser page errors.
 - D1 schema was queried after migration and confirmed to contain `tenants`, `devices`, `events`, and `proofs` plus their indexes.
 - The Worker is configured to serve the workspace on its workers.dev subdomain; preview URLs are disabled.
