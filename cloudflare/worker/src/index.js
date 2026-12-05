@@ -31,12 +31,31 @@ function equalSecret(a, b) {
   for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return mismatch === 0;
 }
-async function readJson(request, limit) {
+async function readBody(request, limit) {
   const length = Number(request.headers.get("content-length") || 0);
   if (length > limit) throw new Error("BODY_TOO_LARGE");
-  const text = await request.text();
-  if (new TextEncoder().encode(text).byteLength > limit) throw new Error("BODY_TOO_LARGE");
-  try { return JSON.parse(text); } catch { throw new Error("INVALID_JSON"); }
+  const reader = request.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const chunks = [];
+  let total = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    total += part.value.byteLength;
+    if (total > limit) {
+      await reader.cancel();
+      throw new Error("BODY_TOO_LARGE");
+    }
+    chunks.push(part.value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return bytes;
+}
+async function readJson(request, limit) {
+  const bytes = await readBody(request, limit);
+  try { return JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new Error("INVALID_JSON"); }
 }
 async function authenticate(request, env) {
   const match = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get("Authorization") || "");
@@ -47,8 +66,13 @@ async function authenticate(request, env) {
 async function enroll(request, env) {
   if (!env.ENROLLMENT_SECRET) return fail(503, "ENROLLMENT_DISABLED", "Device enrollment is not configured.");
   if (!equalSecret(request.headers.get("X-Enrollment-Secret"), env.ENROLLMENT_SECRET)) return fail(401, "INVALID_ENROLLMENT_SECRET", "Enrollment credentials were not accepted.");
-  const body = await readJson(request, 4096).catch(e => e.message === "BODY_TOO_LARGE" ? null : null);
-  if (!body || (body.label !== undefined && (typeof body.label !== "string" || body.label.length > 80))) return fail(400, "INVALID_ENROLLMENT", "Provide an optional device label of at most 80 characters.");
+  let body;
+  try { body = await readJson(request, 4096); }
+  catch (error) {
+    if (error.message === "BODY_TOO_LARGE") return fail(413, "ENROLLMENT_TOO_LARGE", "Enrollment request is too large.");
+    return fail(400, "INVALID_ENROLLMENT", "Provide a valid JSON body and an optional device label of at most 80 characters.");
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body) || (body.label !== undefined && (typeof body.label !== "string" || body.label.length > 80))) return fail(400, "INVALID_ENROLLMENT", "Provide an optional device label of at most 80 characters.");
   const tenantId = randomId("tn_");
   const deviceId = randomId("dv_");
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
@@ -60,7 +84,12 @@ async function enroll(request, env) {
   return response({ tenant_id: tenantId, device_id: deviceId, access_token: token, created_at: now, warning: "Store this token securely. It is shown only once." }, 201);
 }
 async function ingestEvent(request, env, device) {
-  const body = await readJson(request, MAX_EVENT_BYTES).catch(e => e.message === "BODY_TOO_LARGE" ? null : null);
+  let body;
+  try { body = await readJson(request, MAX_EVENT_BYTES); }
+  catch (error) {
+    if (error.message === "BODY_TOO_LARGE") return fail(413, "EVENT_TOO_LARGE", "Events are limited to 64 KiB.");
+    return fail(400, "INVALID_EVENT", "Expected a valid JSON event object within 64 KiB.");
+  }
   if (!body || typeof body !== "object" || Array.isArray(body)) return fail(400, "INVALID_EVENT", "Expected a JSON event object within 64 KiB.");
   if (typeof body.event_id !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(body.event_id)) return fail(400, "INVALID_EVENT_ID", "event_id must be 1–128 safe characters.");
   if (!EVENT_TYPES.has(body.type)) return fail(400, "UNSUPPORTED_EVENT_TYPE", "This event type is not supported.");
@@ -87,8 +116,12 @@ async function listEvents(request, env, device) {
   return response({ events: (rows.results || []).map(row => ({ ...row, payload: JSON.parse(row.payload_json), payload_json: undefined })), limit });
 }
 async function createProof(request, env, device) {
-  const bytes = await request.arrayBuffer();
-  if (bytes.byteLength > MAX_PROOF_BYTES) return fail(413, "PROOF_TOO_LARGE", "Proof bundles are limited to 2 MiB.");
+  let bytes;
+  try { bytes = await readBody(request, MAX_PROOF_BYTES); }
+  catch (error) {
+    if (error.message === "BODY_TOO_LARGE") return fail(413, "PROOF_TOO_LARGE", "Proof bundles are limited to 2 MiB.");
+    throw error;
+  }
   let proof;
   try { proof = JSON.parse(new TextDecoder().decode(bytes)); } catch { return fail(400, "INVALID_PROOF", "Proof bundle must be valid JSON."); }
   if (!proof || typeof proof !== "object" || Array.isArray(proof)) return fail(400, "INVALID_PROOF", "Proof bundle must be a JSON object.");
