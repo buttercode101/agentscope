@@ -225,21 +225,16 @@ def main(argv: list[str] | None = None) -> int:
     devices = sub.add_parser("list-devices", help="list devices in a workspace using its owner credential")
     devices.add_argument("--workspace", required=True)
     devices.add_argument("--endpoint")
-    devices.add_argument("--owner-token")
     revoke = sub.add_parser("revoke-device", help="revoke a device using the workspace owner credential")
     revoke.add_argument("--workspace", required=True)
     revoke.add_argument("--device", required=True)
     revoke.add_argument("--endpoint")
-    revoke.add_argument("--owner-token")
     rotate = sub.add_parser("rotate-owner", help="rotate a workspace owner credential; prints the replacement once")
     rotate.add_argument("--workspace", required=True)
     rotate.add_argument("--endpoint")
-    rotate.add_argument("--owner-token")
     claim = sub.add_parser("claim-workspace", help="claim a legacy workspace using a device token and operator secret")
     claim.add_argument("--workspace", required=True)
     claim.add_argument("--endpoint")
-    claim.add_argument("--token")
-    claim.add_argument("--operator-secret")
     args = parser.parse_args(argv)
     try:
         if args.command == "sync":
@@ -252,17 +247,17 @@ def main(argv: list[str] | None = None) -> int:
             result = upload_proof(args.file, args.endpoint, args.token)
             print("Proof stored: {proof_id} · SHA-256 {sha256}".format(**result))
         elif args.command == "list-devices":
-            result = list_devices(args.workspace, args.endpoint, args.owner_token)
+            result = list_devices(args.workspace, args.endpoint)
             print(json.dumps(result, indent=2))
         elif args.command == "revoke-device":
-            result = revoke_device(args.workspace, args.device, args.endpoint, args.owner_token)
+            result = revoke_device(args.workspace, args.device, args.endpoint)
             print(json.dumps(result, indent=2))
         elif args.command == "rotate-owner":
-            result = rotate_owner_credential(args.workspace, args.endpoint, args.owner_token)
+            result = rotate_owner_credential(args.workspace, args.endpoint)
             print("Owner credential rotated. Previous credential is invalid. Save this replacement securely; it is shown only once:")
             print(result.get("owner_token", ""))
         else:
-            result = claim_legacy_workspace(args.workspace, args.endpoint, args.token, args.operator_secret)
+            result = claim_legacy_workspace(args.workspace, args.endpoint)
             print("Legacy workspace claimed. Save this owner credential securely; it is shown only once:")
             print(result.get("owner_token", ""))
         return 0
