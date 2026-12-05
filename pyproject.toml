@@ -11,13 +11,14 @@ dependencies = []
 
 [project.scripts]
 habitat = "habitat.__main__:main"
+agentscope-cloud = "agentscope_cloud:main"
 
 [project.optional-dependencies]
 test = ["pytest>=8.0,<10", "cryptography>=50.0.1,<51"]
 signing = ["cryptography>=50.0.1,<51"]
 
 [tool.setuptools]
-py-modules = ["generate", "agentscope_habitat"]
+py-modules = ["generate", "agentscope_habitat", "agentscope_cloud"]
 
 [tool.setuptools.packages.find]
 include = ["habitat*"]
