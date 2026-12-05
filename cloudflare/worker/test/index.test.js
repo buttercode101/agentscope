@@ -78,7 +78,8 @@ describe("AgentScope hosted evidence API", () => {
     }), fixture);
     const body = await res.json();
     expect(res.status).toBe(201);
-    expect(body.access_token).toMatch(/^[a-f0-9]{64}$/);\n    expect(body.owner_token).toMatch(/^[a-f0-9]{64}$/);
+    expect(body.access_token).toMatch(/^[a-f0-9]{64}$/);
+    expect(body.owner_token).toMatch(/^[a-f0-9]{64}$/);
     expect(body.device_id).toMatch(/^dv_/);
     expect(body.tenant_id).toMatch(/^tn_/);
     expect(body.warning).toContain("shown only once");
@@ -105,7 +106,8 @@ describe("AgentScope hosted evidence API", () => {
     expect(res.status).toBe(201);
     expect(body.tenant_id).toBe(workspaceId);
     expect(fixture.statements.some(x => x.sql.includes("INSERT INTO devices") && x.values[1] === workspaceId)).toBe(true);
-    expect(fixture.statements.some(x => x.sql.includes("INSERT INTO tenants"))).toBe(false);\n    expect(body.owner_token).toBeUndefined();
+    expect(fixture.statements.some(x => x.sql.includes("INSERT INTO tenants"))).toBe(false);
+    expect(body.owner_token).toBeUndefined();
   });
   it("does not allow the global bootstrap secret to enroll into an existing workspace", async () => {
     const fixture = env();
