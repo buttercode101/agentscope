@@ -12,6 +12,7 @@ check(health.headers.get("x-content-type-options") === "nosniff", "API should se
 const shell = await fetch(base);
 const shellHtml = await shell.text();
 check(shell.status === 200 && shellHtml.includes("Your agents, in context."), "deployed workspace shell should be served from the Worker");
+check(shellHtml.includes('id="revokeDevice"'), "workspace should expose the device revocation control");
 check(shell.headers.get("content-security-policy")?.includes("frame-ancestors 'none'"), "workspace should send a restrictive content security policy");
 check(shell.headers.get("content-security-policy")?.includes("connect-src 'self'"), "workspace network access should be same-origin only");
 
@@ -55,6 +56,19 @@ try {
   await page.locator("#mobileMenu").click();
   await page.getByRole("menuitem", { name: "Proof library" }).click();
   check(await page.getByText("Proofs you can verify.").isVisible(), "mobile proof navigation should update the view");
+  let revokeCalled = false;
+  await page.route("**/v1/events*", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ events: [] }) }));
+  await page.route("**/v1/proofs", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ proofs: [] }) }));
+  await page.route("**/v1/devices/revoke", route => { revokeCalled = true; return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ revoked: true }) }); });
+  await page.evaluate(() => sessionStorage.setItem("agentscope_device_token", "a".repeat(64)));
+  await page.reload({ waitUntil: "networkidle" });
+  check(await page.locator("#revokeDevice").isVisible(), "connected device should expose its revoke action");
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#revokeDevice").click();
+  await page.waitForFunction(() => !sessionStorage.getItem("agentscope_device_token"));
+  check(revokeCalled, "revoke action should call the authenticated revoke endpoint");
+  check(await page.locator("#revokeDevice").isHidden(), "revoked device action should disappear after disconnect");
+  check((await page.locator("#connection").innerText()).includes("Not connected"), "revocation should return the UI to a disconnected state");
   check(pageErrors.length === 0, "browser runtime errors: " + pageErrors.join("; "));
 } finally {
   await browser.close();
