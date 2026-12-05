@@ -1,0 +1,52 @@
+import { chromium } from "playwright";
+
+const base = process.env.AGENTSCOPE_BASE_URL || "https://agentscope-evidence-api.buttercoder-dev.workers.dev";
+const failures = [];
+const check = (condition, message) => { if (!condition) failures.push(message); };
+
+const health = await fetch(base + "/healthz");
+check(health.status === 200, "health endpoint should return 200");
+const healthBody = await health.json();
+check(healthBody.status === "ok" && healthBody.service === "agentscope-evidence", "health response should identify the service");
+
+const unauthorized = await fetch(base + "/v1/events");
+check(unauthorized.status === 401, "event API must reject requests without device credentials");
+
+const deniedOrigin = await fetch(base + "/healthz", { headers: { Origin: "https://untrusted.example" } });
+check(deniedOrigin.status === 403, "API must reject unapproved cross-origin requests");
+
+const browser = await chromium.launch({ headless: true });
+try {
+  const page = await browser.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  for (const width of [320, 360, 375, 390, 430, 640, 768, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const response = await page.goto(base, { waitUntil: "networkidle" });
+    check(response?.status() === 200, "workspace should return 200 at " + width + "px");
+    check((await page.title()).includes("AgentScope"), "page title missing at " + width + "px");
+    check(await page.locator("h1").count() === 1, "primary heading missing at " + width + "px");
+    const dimensions = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
+    check(dimensions.content <= dimensions.viewport + 1, "horizontal page overflow at " + width + "px: " + dimensions.content + " > " + dimensions.viewport);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /connect device/i }).first().click();
+  check(await page.getByRole("dialog").isVisible(), "connect dialog should open");
+  check(await page.getByLabel("Operator enrollment secret").isVisible(), "operator enrollment field should be available");
+  check(await page.getByRole("button", { name: "Enroll device" }).isVisible(), "enrollment action should be available");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Activity" }).click();
+  check(await page.getByText("A record of every event.").isVisible(), "activity navigation should update the view");
+  await page.getByRole("button", { name: "Proof library" }).click();
+  check(await page.getByText("Proofs you can verify.").isVisible(), "proof navigation should update the view");
+  check(pageErrors.length === 0, "browser runtime errors: " + pageErrors.join("; "));
+} finally {
+  await browser.close();
+}
+if (failures.length) {
+  console.error("LIVE ACCEPTANCE FAILED");
+  for (const failure of failures) console.error("- " + failure);
+  process.exit(1);
+}
+console.log("LIVE ACCEPTANCE PASSED: health, auth boundary, CORS, 10 responsive widths, enrollment UI, navigation, and zero browser runtime errors.");
