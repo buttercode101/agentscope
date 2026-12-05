@@ -94,6 +94,21 @@ describe("AgentScope hosted evidence API", () => {
     const res = await worker.fetch(request("/v1/events", { method: "POST", body: "{}" }), env());
     expect(res.status).toBe(401);
   });
+  it("allows a device to revoke its own credential and scopes the update", async () => {
+    const fixture = authenticatedEnv();
+    const res = await worker.fetch(request("/v1/devices/revoke", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + fixture.token }
+    }), fixture.value);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.revoked).toBe(true);
+    expect(body.device_id).toBe("dv_fixture");
+    expect(fixture.value.statements.some(x =>
+      x.sql.includes("UPDATE devices SET revoked_at") &&
+      x.values[1] === "dv_fixture" && x.values[2] === "tn_fixture"
+    )).toBe(true);
+  });
   it("rejects unsupported methods", async () => {
     const res = await worker.fetch(request("/v1/events", { method: "DELETE" }), env());
     expect(res.status).toBe(405);
