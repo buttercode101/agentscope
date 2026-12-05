@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { readFile } from "node:fs/promises";
 import worker from "../src/index.js";
 import { APP_HTML } from "../src/ui.js";
 
@@ -375,6 +376,10 @@ describe("AgentScope hosted evidence API", () => {
     expect(APP_HTML).toContain('X-Workspace-Owner');
     expect(APP_HTML).not.toContain('sessionStorage.setItem("agentscope_owner_token"');
     expect(APP_HTML).not.toContain('localStorage.setItem("agentscope_owner_token"');
+  });
+  it("keeps the browser acceptance HTML byte-for-byte synchronized with the hosted UI", async () => {
+    const publicHtml = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+    expect(publicHtml).toBe(APP_HTML);
   });
   it("rejects unsupported methods", async () => {
     const res = await worker.fetch(request("/v1/events", { method: "DELETE" }), env());
