@@ -31,6 +31,9 @@ Never reuse another project's D1 database or R2 bucket. Never commit a real enro
 - `POST /v1/events` — authenticated event ingest; max 64 KiB.
 - `GET /v1/events?limit=50&before=<ISO timestamp>` — authenticated device-scoped event history.
 - `POST /v1/proofs` — authenticated JSON proof upload; max 2 MiB.
+- `GET /v1/proofs` — authenticated device-scoped proof metadata list.
 - `GET /v1/proofs/<proof_id>` — authenticated proof download with digest verification.
+
+The workspace is served at `/`. It supports same-origin device enrollment, existing-token connection, event filtering, proof upload, and verified proof download. The operator enrollment secret is entered only for the enrollment request and is never stored in browser storage.
 
 All API responses are JSON except proof downloads. Errors are structured and never include internal exception details.
