@@ -9,7 +9,7 @@
 
 [Live demo](https://agent-supervision.vercel.app) · [Get started](#quick-start) · [MIT licensed](LICENSE)
 
-> **Deployment note:** the public site is a static product/demo surface. Operational AgentScope dashboards are generated locally from your own configured sources and are not uploaded by the generator.
+> **Deployment note:** local dashboards are generated on-device. The optional Cloudflare workspace receives only events and proof bundles that you explicitly submit; it is not a hosted agent runtime or remote control plane.
 
 > **Latest acceptance:** [current product verification and remaining boundaries](PRODUCT_ACCEPTANCE.md).
 
@@ -114,6 +114,32 @@ python tools/verify_proof.py proof.json
 ```
 
 The demo run is sample data, not a live verification of an external system. A valid proof establishes properties of the recorded evidence bundle; it does not establish external truth by itself. See [the integration architecture and trust boundaries](docs/INTEGRATION-HABITAT.md).
+
+## Hosted evidence workspace (optional)
+
+AgentScope now has an optional Cloudflare-hosted evidence workspace: [Open AgentScope Cloud](https://agentscope-evidence-api.buttercoder-dev.workers.dev/). It accepts explicit device event submissions and Habitat proof bundles; it does not execute agents or silently upload local data.
+
+1. Open the workspace and choose **Connect device → Enroll device**.
+2. Enter the operator enrollment secret supplied privately to the workspace owner. The secret is sent only for enrollment and is not saved in browser storage.
+3. Copy the one-time device token and store it securely on the machine running AgentScope.
+4. Install the package and set the token in the environment:
+
+```bash
+pip install -e .
+export AGENTSCOPE_CLOUD_URL="https://agentscope-evidence-api.buttercoder-dev.workers.dev"
+export AGENTSCOPE_DEVICE_TOKEN="<your-device-token>"
+
+# Preview the latest executions before sending anything
+agentscope-cloud sync --config config.example.json --dry-run
+
+# Explicitly publish up to 100 recent execution records
+agentscope-cloud sync --config config.example.json --limit 100
+
+# Upload a portable Habitat proof bundle
+agentscope-cloud upload-proof proof.json
+```
+
+The execution adapter opens SQLite in read-only mode and uses stable event IDs so repeated syncs are idempotent. Proof uploads are limited to 2 MiB and are checked against their SHA-256 digest when downloaded. The hosted workspace is currently a device-scoped early release: it does not yet provide user accounts, shared teams, billing, device-revocation controls, retention settings, or remote agent execution. Keep the local CLI usable without the hosted service.
 
 ## Scope
 
