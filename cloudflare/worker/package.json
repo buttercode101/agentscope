@@ -7,6 +7,6 @@
     "typecheck": "node --check src/index.js && node --check src/ui.js"
   },
   "devDependencies": {
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
   }
 }
