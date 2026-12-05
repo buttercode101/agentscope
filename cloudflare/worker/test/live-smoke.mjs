@@ -13,6 +13,7 @@ const shell = await fetch(base);
 const shellHtml = await shell.text();
 check(shell.status === 200 && shellHtml.includes("Your agents, in context."), "deployed workspace shell should be served from the Worker");
 check(shell.headers.get("content-security-policy")?.includes("frame-ancestors 'none'"), "workspace should send a restrictive content security policy");
+check(shell.headers.get("content-security-policy")?.includes("connect-src 'self'"), "workspace network access should be same-origin only");
 
 const unauthorized = await fetch(base + "/v1/events");
 check(unauthorized.status === 401, "event API must reject requests without device credentials");
