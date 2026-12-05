@@ -21,7 +21,7 @@ AgentScope remains local-first. Its CLI reads configured agent sources and gener
 | Component | Deployed resource |
 |---|---|
 | Workspace and API | [agentscope-evidence-api.buttercoder-dev.workers.dev](https://agentscope-evidence-api.buttercoder-dev.workers.dev/) |
-| Worker deployment | `d7d3b79df764413896335d6409e3638d` |
+| Worker deployment | `e50a3bfc98eb4b108b95dee3b21396fc` |
 | D1 | `agentscope-evidence` — four application tables created |
 | R2 | `agentscope-proof-bundles` |
 | Enrollment | Operator-only secret stored as a Cloudflare Worker secret |
@@ -34,9 +34,9 @@ AgentScope remains local-first. Its CLI reads configured agent sources and gener
 - Cloudflare worker dependency audit passed with **zero moderate-or-higher advisories** after upgrading and pinning Vitest.
 - Existing AgentScope responsive browser acceptance also passed on the same main revision.
 - The live production smoke suite passed against the deployed workers.dev URL.
-- Live smoke covered `/healthz`, unauthenticated API rejection, disallowed-origin rejection, page delivery, responsive widths 320, 360, 375, 390, 430, 640, 768, 1024, 1280 and 1440 px, enrollment dialog visibility, mobile dropdown navigation, and zero uncaught browser page errors.
+- Live smoke covered `/healthz`, unauthenticated API rejection, disallowed-origin rejection, page delivery, responsive widths 320, 360, 375, 390, 430, 640, 768, 1024, 1280 and 1440 px, enrollment dialog visibility, light/dark theme switching, mobile dropdown navigation, and zero uncaught browser page errors.
 - D1 schema was queried after migration and confirmed to contain `tenants`, `devices`, `events`, and `proofs` plus their indexes.
-- The Worker is configured to serve the workspace on its workers.dev subdomain; preview URLs are disabled. The latest Worker deployment is `e50a3bfc98eb4b108b95dee3b21396fc`.
+- The Worker is configured to serve the workspace on its workers.dev subdomain; preview URLs are disabled.
 
 ## Security and trust boundaries
 
