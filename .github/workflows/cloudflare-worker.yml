@@ -25,6 +25,7 @@ jobs:
       - run: npm install --no-package-lock
       - run: npm install --package-lock-only --ignore-scripts --no-audit
       - run: npm audit --json > npm-audit.json || true
+      - run: npm audit --audit-level=moderate
       - run: node -e "const a=require('./npm-audit.json'); console.log(JSON.stringify(a.vulnerabilities || {}, null, 2))"
       - run: npm run typecheck
       - run: npm test
