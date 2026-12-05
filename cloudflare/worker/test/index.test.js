@@ -98,7 +98,7 @@ describe("AgentScope hosted evidence API", () => {
     };
     const res = await worker.fetch(request("/v1/devices/enroll", {
       method: "POST",
-      headers: { "x-enrollment-secret": "test-secret", "content-type": "application/json" },
+      headers: { "x-workspace-owner": "c".repeat(64), "content-type": "application/json" },
       body: JSON.stringify({ workspace_id: workspaceId, label: "Second device" })
     }), fixture);
     const body = await res.json();
