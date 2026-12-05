@@ -78,7 +78,7 @@ describe("AgentScope hosted evidence API", () => {
     }), fixture);
     const body = await res.json();
     expect(res.status).toBe(201);
-    expect(body.access_token).toMatch(/^[a-f0-9]{64}$/);
+    expect(body.access_token).toMatch(/^[a-f0-9]{64}$/);\n    expect(body.owner_token).toMatch(/^[a-f0-9]{64}$/);
     expect(body.device_id).toMatch(/^dv_/);
     expect(body.tenant_id).toMatch(/^tn_/);
     expect(body.warning).toContain("shown only once");
@@ -91,7 +91,7 @@ describe("AgentScope hosted evidence API", () => {
       let args = [];
       return {
         bind(...values) { args = values; return this; },
-        async first() { return sql.includes("FROM tenants") ? { tenant_id: args[0] } : null; },
+        async first() { return sql.includes("FROM tenants") ? { tenant_id: args[0], owner_token_hash: await crypto.subtle.digest("SHA-256", new TextEncoder().encode("c".repeat(64))).then(x => Array.from(new Uint8Array(x), b => b.toString(16).padStart(2, "0")).join("")) } : null; },
         async run() { fixture.statements.push({ sql, values: args }); return { success: true }; },
         async all() { return { results: [] }; }
       };
@@ -105,7 +105,19 @@ describe("AgentScope hosted evidence API", () => {
     expect(res.status).toBe(201);
     expect(body.tenant_id).toBe(workspaceId);
     expect(fixture.statements.some(x => x.sql.includes("INSERT INTO devices") && x.values[1] === workspaceId)).toBe(true);
-    expect(fixture.statements.some(x => x.sql.includes("INSERT INTO tenants"))).toBe(false);
+    expect(fixture.statements.some(x => x.sql.includes("INSERT INTO tenants"))).toBe(false);\n    expect(body.owner_token).toBeUndefined();
+  });
+  it("does not allow the global bootstrap secret to enroll into an existing workspace", async () => {
+    const fixture = env();
+    const workspaceId = "tn_" + "a".repeat(32);
+    fixture.DB.prepare = sql => ({ bind() { return this; }, async first() { return sql.includes("FROM tenants") ? { tenant_id: workspaceId, owner_token_hash: "0".repeat(64) } : null; }, async run() { return { success: true }; }, async all() { return { results: [] }; } });
+    const res = await worker.fetch(request("/v1/devices/enroll", {
+      method: "POST",
+      headers: { "x-enrollment-secret": "test-secret", "content-type": "application/json" },
+      body: JSON.stringify({ workspace_id: workspaceId })
+    }), fixture);
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe("WORKSPACE_OWNER_REQUIRED");
   });
   it("rejects enrollment into a nonexistent workspace", async () => {
     const fixture = env();
