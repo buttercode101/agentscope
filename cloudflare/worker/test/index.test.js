@@ -30,6 +30,33 @@ function env() {
 }
 const request = (path, init = {}) => new Request("https://api.example.test" + path, init);
 
+function authenticatedEnv() {
+  const value = env();
+  const token = "b".repeat(64);
+  let proofRecord = null;
+  value.DB.prepare = sql => {
+    let args = [];
+    return {
+      bind(...values) { args = values; return this; },
+      async first() {
+        if (sql.includes("FROM devices")) return { device_id: "dv_fixture", tenant_id: "tn_fixture", revoked_at: null };
+        if (sql.includes("FROM proofs")) return proofRecord;
+        return null;
+      },
+      async run() {
+        value.statements.push({ sql, values: args });
+        if (sql.includes("INSERT OR IGNORE INTO proofs")) {
+          proofRecord = { object_key: args[3], sha256: args[4], byte_length: args[5], created_at: args[6] };
+        }
+        return { success: true };
+      },
+      async all() { return { results: [] }; }
+    };
+  };
+  return { value, token };
+}
+
+
 describe("AgentScope hosted evidence API", () => {
   it("exposes liveness without leaking configuration", async () => {
     const res = await worker.fetch(request("/healthz"), env());
@@ -47,6 +74,34 @@ describe("AgentScope hosted evidence API", () => {
   it("rejects unsupported methods", async () => {
     const res = await worker.fetch(request("/v1/events", { method: "DELETE" }), env());
     expect(res.status).toBe(405);
+  });
+  it("accepts an authenticated event with a stable event identifier", async () => {
+    const fixture = authenticatedEnv();
+    const res = await worker.fetch(request("/v1/events", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + fixture.token, "content-type": "application/json" },
+      body: JSON.stringify({ event_id: "run:abc123", source_id: "job-7", type: "agent.run.failed", occurred_at: "2026-12-05T08:00:00Z", payload: { reason: "timeout" } })
+    }), fixture.value);
+    expect(res.status).toBe(202);
+    expect(await res.json()).toMatchObject({ accepted: true, event_id: "run:abc123" });
+    expect(fixture.value.statements.some(x => x.sql.includes("INSERT INTO events"))).toBe(true);
+  });
+  it("stores and verifies a proof bundle end to end", async () => {
+    const fixture = authenticatedEnv();
+    const proof = JSON.stringify({ schema: "habitat-proof-v1", claim: "sample only", evidence: [] });
+    const uploaded = await worker.fetch(request("/v1/proofs", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + fixture.token, "content-type": "application/json" },
+      body: proof
+    }), fixture.value);
+    expect(uploaded.status).toBe(201);
+    const metadata = await uploaded.json();
+    const downloaded = await worker.fetch(request("/v1/proofs/" + metadata.proof_id, {
+      headers: { Authorization: "Bearer " + fixture.token }
+    }), fixture.value);
+    expect(downloaded.status).toBe(200);
+    expect(await downloaded.text()).toBe(proof);
+    expect(downloaded.headers.get("x-content-sha256")).toBe(metadata.sha256);
   });
   it("does not expose stack traces on unexpected failures", async () => {
     const broken = { ...env(), DB: { prepare() { throw new Error("private sql detail"); } } };
