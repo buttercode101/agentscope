@@ -21,7 +21,7 @@ AgentScope remains local-first. Its CLI reads configured agent sources and gener
 | Component | Deployed resource |
 |---|---|
 | Workspace and API | [agentscope-evidence-api.buttercoder-dev.workers.dev](https://agentscope-evidence-api.buttercoder-dev.workers.dev/) |
-| Worker deployment | `e50a3bfc98eb4b108b95dee3b21396fc` |
+| Worker deployment | `345c8804d101490eb34b13529cb638b6` |
 | D1 | `agentscope-evidence` — four application tables created |
 | R2 | `agentscope-proof-bundles` |
 | Enrollment | Operator-only secret stored as a Cloudflare Worker secret |
@@ -33,7 +33,7 @@ AgentScope remains local-first. Its CLI reads configured agent sources and gener
 - The full Python suite, including the new cloud publisher tests and CLI entry-point checks, passed **167 tests** on main.
 - Cloudflare worker dependency audit passed with **zero moderate-or-higher advisories** after upgrading and pinning Vitest.
 - Existing AgentScope responsive browser acceptance also passed on the same main revision.
-- The live production smoke suite passed against the deployed workers.dev URL.
+- The live production smoke suite passed against the deployed workers.dev URL for the API change. A subsequent browser-level revocation UI test is running against the latest workspace shell.
 - Live smoke covered `/healthz`, unauthenticated API rejection, disallowed-origin rejection, page delivery, responsive widths 320, 360, 375, 390, 430, 640, 768, 1024, 1280 and 1440 px, enrollment dialog visibility, light/dark theme switching, mobile dropdown navigation, and zero uncaught browser page errors.
 - D1 schema was queried after migration and confirmed to contain `tenants`, `devices`, `events`, and `proofs` plus their indexes.
 - The Worker is configured to serve the workspace on its workers.dev subdomain; preview URLs are disabled.
@@ -51,7 +51,7 @@ AgentScope remains local-first. Its CLI reads configured agent sources and gener
 
 ## Remaining limitations — do not market as implemented
 
-- The hosted release is device-scoped. It does not yet include end-user account login, shared workspaces/teams, invitations, billing, usage quotas, retention controls, or owner-managed device administration. A device can revoke its own token through the authenticated `POST /v1/devices/revoke` endpoint; this is not a substitute for an owner-managed device console.
+- The hosted release is device-scoped. It does not yet include end-user account login, shared workspaces/teams, invitations, billing, usage quotas, retention controls, or owner-managed device administration. A connected device can revoke its own token from the workspace UI or authenticated `POST /v1/devices/revoke`; this is not a substitute for an owner-managed device console.
 - There is no remote agent execution or control plane. The hosted UI is a restrained warm-neutral/forest palette with system-aware light/dark modes, responsive navigation, explicit empty states, and no third-party fonts or UI scripts.
 - Local execution sync and proof upload are explicit CLI operations; there is no background scheduler or automatic event streaming.
 - Live smoke verified public UI, health and security boundaries. Full authenticated live event/proof round-trip acceptance is still pending.
