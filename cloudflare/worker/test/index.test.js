@@ -247,6 +247,15 @@ describe("AgentScope hosted evidence API", () => {
     expect(allowed.status).toBe(200);
     expect((await allowed.json()).devices).toHaveLength(1);
   });
+  it("renders owner credential capture and workspace device management without persisting owner secrets", () => {
+    expect(APP_HTML).toContain('id="ownerCredential"');
+    expect(APP_HTML).toContain('id="issuedOwnerToken"');
+    expect(APP_HTML).toContain('id="manageDevices"');
+    expect(APP_HTML).toContain('id="ownerSection"');
+    expect(APP_HTML).toContain('X-Workspace-Owner');
+    expect(APP_HTML).not.toContain('sessionStorage.setItem("agentscope_owner_token"');
+    expect(APP_HTML).not.toContain('localStorage.setItem("agentscope_owner_token"');
+  });
   it("rejects unsupported methods", async () => {
     const res = await worker.fetch(request("/v1/events", { method: "DELETE" }), env());
     expect(res.status).toBe(405);
