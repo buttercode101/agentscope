@@ -1,0 +1,54 @@
+name: Sync Habitat runtime
+on:
+  workflow_dispatch:
+    inputs:
+      habitat_ref:
+        description: Habitat branch, tag, or commit to vendor
+        required: true
+        default: main
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  propose-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout AgentScope
+        uses: actions/checkout@v4
+        with:
+          path: agentscope
+      - name: Checkout Habitat upstream
+        uses: actions/checkout@v4
+        with:
+          repository: buttercode101/Habitat
+          ref: ${{ inputs.habitat_ref }}
+          path: habitat-upstream
+      - name: Replace vendored runtime and record provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf agentscope/habitat
+          cp -R habitat-upstream/habitat agentscope/habitat
+          SHA="$(git -C habitat-upstream rev-parse HEAD)"
+          {
+            echo "# Habitat runtime provenance"
+            echo
+            echo "Vendored from [buttercode101/Habitat](https://github.com/buttercode101/Habitat/commit/$SHA)."
+            echo
+            echo "- Upstream commit: `$SHA`"
+            echo "- Sync workflow: `.github/workflows/sync-habitat.yml`"
+            echo "- The vendored package is integrated into AgentScope; do not edit it independently."
+            echo "- Run the complete AgentScope test suite before merging a sync."
+          } > agentscope/HABITAT_UPSTREAM.md
+      - name: Create synchronization pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          path: agentscope
+          branch: automation/sync-habitat
+          delete-branch: true
+          title: "chore: sync vendored Habitat runtime"
+          commit-message: "chore: sync Habitat runtime from upstream"
+          body: |
+            Automated vendor refresh from the selected Habitat upstream ref.
+            Review the upstream diff, run the full test suite, and verify the integration contract before merging.
