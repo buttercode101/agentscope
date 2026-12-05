@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "node --check src/index.js"
+    "typecheck": "node --check src/index.js && node --check src/ui.js"
   },
   "devDependencies": {
     "vitest": "^3.2.4"
