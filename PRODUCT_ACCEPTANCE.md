@@ -51,7 +51,7 @@ AgentScope remains local-first. Its CLI reads configured agent sources and gener
 
 ## Remaining limitations — do not market as implemented
 
-- The hosted release is device-scoped. It does not yet include end-user account login, shared workspaces/teams, invitations, billing, usage quotas, retention controls, or a device-revocation UI.
+- The hosted release is device-scoped. It does not yet include end-user account login, shared workspaces/teams, invitations, billing, usage quotas, retention controls, or owner-managed device administration. A device can revoke its own token through the authenticated `POST /v1/devices/revoke` endpoint; this is not a substitute for an owner-managed device console.
 - There is no remote agent execution or control plane. The hosted UI is a restrained warm-neutral/forest palette with system-aware light/dark modes, responsive navigation, explicit empty states, and no third-party fonts or UI scripts.
 - Local execution sync and proof upload are explicit CLI operations; there is no background scheduler or automatic event streaming.
 - Live smoke verified public UI, health and security boundaries. Full authenticated live event/proof round-trip acceptance is still pending.
