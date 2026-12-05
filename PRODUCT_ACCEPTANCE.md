@@ -29,13 +29,14 @@ AgentScope remains local-first. Its CLI reads configured agent sources and gener
 
 ### Hosted acceptance evidence
 
-- Cloudflare Worker source and UI module passed Node syntax checks and **7 Worker tests** in GitHub Actions.
-- The full Python suite, including the new cloud publisher tests, passed **167 tests** on main.
+- Cloudflare Worker source and UI module passed Node syntax checks and **11 Worker tests** in GitHub Actions, including operator-gated enrollment, authenticated event ingestion, proof upload/download digest verification, and streaming body-size rejection.
+- The full Python suite, including the new cloud publisher tests and CLI entry-point checks, passed **167 tests** on main.
+- Cloudflare worker dependency audit passed with **zero moderate-or-higher advisories** after upgrading and pinning Vitest.
 - Existing AgentScope responsive browser acceptance also passed on the same main revision.
 - The live production smoke suite passed against the deployed workers.dev URL.
-- Live smoke covered `/healthz`, unauthenticated API rejection, disallowed-origin rejection, page delivery, responsive widths 320, 360, 375, 390, 430, 640, 768, 1024, 1280 and 1440 px, enrollment dialog visibility, mobile navigation, and zero uncaught browser page errors.
+- Live smoke covered `/healthz`, unauthenticated API rejection, disallowed-origin rejection, page delivery, responsive widths 320, 360, 375, 390, 430, 640, 768, 1024, 1280 and 1440 px, enrollment dialog visibility, mobile dropdown navigation, and zero uncaught browser page errors.
 - D1 schema was queried after migration and confirmed to contain `tenants`, `devices`, `events`, and `proofs` plus their indexes.
-- The Worker is configured to serve the workspace on its workers.dev subdomain; preview URLs are disabled. The latest Worker deployment is `7ab8e83b9fea4aa983b4f53f308f9fca`.
+- The Worker is configured to serve the workspace on its workers.dev subdomain; preview URLs are disabled. The latest Worker deployment is `e50a3bfc98eb4b108b95dee3b21396fc`.
 
 ## Security and trust boundaries
 
@@ -51,7 +52,7 @@ AgentScope remains local-first. Its CLI reads configured agent sources and gener
 ## Remaining limitations — do not market as implemented
 
 - The hosted release is device-scoped. It does not yet include end-user account login, shared workspaces/teams, invitations, billing, usage quotas, retention controls, or a device-revocation UI.
-- There is no remote agent execution or control plane.
+- There is no remote agent execution or control plane. The hosted UI is a restrained warm-neutral/forest palette with system-aware light/dark modes, responsive navigation, explicit empty states, and no third-party fonts or UI scripts.
 - Local execution sync and proof upload are explicit CLI operations; there is no background scheduler or automatic event streaming.
 - Live smoke verified public UI, health and security boundaries. Full authenticated live event/proof round-trip acceptance is still pending.
 - No Android wrapper/PWA or physical-device acceptance has been delivered.
