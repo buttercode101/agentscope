@@ -196,7 +196,13 @@ export default {
       let result;
       if (request.method === "GET" && url.pathname === "/") result = new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" } });
       else if (request.method === "GET" && url.pathname === "/healthz") result = response({ status: "ok", service: "agentscope-evidence", version: "v1" });
-      else if (request.method === "POST" && url.pathname === "/v1/devices/enroll") result = await enroll(request, env);\n      else if ((request.method === "GET" || request.method === "POST") && /^\\/v1\\/workspaces\\/[A-Za-z0-9_-]+\\/devices(?:\\/[A-Za-z0-9_-]+\\/revoke)?$/.test(url.pathname)) {\n        const parts = url.pathname.split("/");\n        const tenantId = parts[3];\n        const deviceId = parts[5];\n        result = request.method === "GET" && !deviceId ? await ownerDevices(request, env, tenantId) : request.method === "POST" && deviceId ? await ownerRevokeDevice(request, env, tenantId, deviceId) : fail(405, "METHOD_NOT_ALLOWED", "Method not allowed.");\n      }
+      else if (request.method === "POST" && url.pathname === "/v1/devices/enroll") result = await enroll(request, env);
+      else if ((request.method === "GET" || request.method === "POST") && /^\/v1\/workspaces\/[A-Za-z0-9_-]+\/devices(?:\/[A-Za-z0-9_-]+\/revoke)?$/.test(url.pathname)) {
+        const parts = url.pathname.split("/");
+        const tenantId = parts[3];
+        const deviceId = parts[5];
+        result = request.method === "GET" && !deviceId ? await ownerDevices(request, env, tenantId) : request.method === "POST" && deviceId ? await ownerRevokeDevice(request, env, tenantId, deviceId) : fail(405, "METHOD_NOT_ALLOWED", "Method not allowed.");
+      }
       else if (url.pathname.startsWith("/v1/")) {
         if (!["GET", "POST"].includes(request.method)) result = fail(405, "METHOD_NOT_ALLOWED", "Method not allowed.");
         else {
