@@ -84,6 +84,40 @@ describe("AgentScope hosted evidence API", () => {
     expect(body.warning).toContain("shown only once");
     expect(fixture.statements.some(x => x.sql.includes("INSERT INTO tenants"))).toBe(true);
   });
+  it("enrolls an additional device into an existing workspace", async () => {
+    const fixture = env();
+    const workspaceId = "tn_" + "a".repeat(32);
+    fixture.DB.prepare = sql => {
+      let args = [];
+      return {
+        bind(...values) { args = values; return this; },
+        async first() { return sql.includes("FROM tenants") ? { tenant_id: args[0] } : null; },
+        async run() { fixture.statements.push({ sql, values: args }); return { success: true }; },
+        async all() { return { results: [] }; }
+      };
+    };
+    const res = await worker.fetch(request("/v1/devices/enroll", {
+      method: "POST",
+      headers: { "x-enrollment-secret": "test-secret", "content-type": "application/json" },
+      body: JSON.stringify({ workspace_id: workspaceId, label: "Second device" })
+    }), fixture);
+    const body = await res.json();
+    expect(res.status).toBe(201);
+    expect(body.tenant_id).toBe(workspaceId);
+    expect(fixture.statements.some(x => x.sql.includes("INSERT INTO devices") && x.values[1] === workspaceId)).toBe(true);
+    expect(fixture.statements.some(x => x.sql.includes("INSERT INTO tenants"))).toBe(false);
+  });
+  it("rejects enrollment into a nonexistent workspace", async () => {
+    const fixture = env();
+    fixture.DB.prepare = sql => ({ bind() { return this; }, async first() { return null; }, async run() { return { success: true }; }, async all() { return { results: [] }; } });
+    const res = await worker.fetch(request("/v1/devices/enroll", {
+      method: "POST",
+      headers: { "x-enrollment-secret": "test-secret", "content-type": "application/json" },
+      body: JSON.stringify({ workspace_id: "tn_" + "f".repeat(32) })
+    }), fixture);
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe("WORKSPACE_NOT_FOUND");
+  });
   it("rejects invalid operator enrollment secrets", async () => {
     const res = await worker.fetch(request("/v1/devices/enroll", {
       method: "POST",
