@@ -1,12 +1,12 @@
 name = "agentscope-evidence-api"
 main = "src/index.js"
 compatibility_date = "2026-12-05"
-workers_dev = true
+workers_dev = true\n\n[assets]\ndirectory = "./public"\nbinding = "ASSETS"\nrun_worker_first = true
 
 [[d1_databases]]
 binding = "DB"
 database_name = "agentscope-evidence"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "046f5da5-9010-4987-b469-483da8833faa"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
