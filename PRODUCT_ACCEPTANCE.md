@@ -1,44 +1,57 @@
-# Product acceptance — 27 November 2026
+# Product acceptance — 5 December 2026
 
-This record supersedes the earlier dated release notes for the checks listed here. It does not erase their historical scope.
+This report records verified local and hosted product boundaries. A successful deployment is not treated as proof of end-to-end functionality.
 
-## Current product boundary
+## Product boundary
 
-AgentScope is a local-first supervision CLI that reads configured agent sources and generates a standalone dashboard. The optional Habitat bridge is read-only. The public Vercel site is the product, demo and proof-explorer surface; it is **not** a hosted agent runtime or remote control plane.
+AgentScope remains local-first. Its CLI reads configured agent sources and generates a standalone dashboard. Habitat is the local evidence and proof runtime. The optional Cloudflare workspace receives only explicit event and proof submissions; it does not execute agents or automatically access local files.
 
-## Verified build and workflows
+## Verified local workflows
 
 | Check | Result |
 |---|---|
-| Full Python test suite | 154 passed, 6 skipped |
-| Focused unittest suite (test_generate, test_habitat_bridge) | 32 passed |
-| Browser acceptance | 5 pages × 5 viewport widths; navigation, filters, acknowledgement, clipboard, keyboard and proof-bundle checks passed |
-| Live production browser | 3 routes × 8 viewport widths; all HTTP 200, no horizontal overflow, system dark palette changes |
-| Live demo workflow | 24-hour/7-day filters and event visibility verified |
-| Live proof explorer | 2 published historical bundles passed bundle digest, pinned manifest digest, ledger export and claim-consistency checks |
-| Clean local install | Editable install in a fresh virtual environment, CLI help and HTML generation passed |
-| Habitat bridge | Generated a dashboard from a real local Habitat SQLite fixture; ledger showed intact and the source DB SHA-256 was unchanged |
+| Full Python suite | 154 passed, 6 skipped on the prior accepted baseline; current cloud-publisher regression tests are running on the latest main commit |
+| Existing local browser acceptance | 5 pages × 5 viewport widths; navigation, filters, acknowledgement, clipboard, keyboard and proof-bundle checks passed |
+| Live AgentScope Vercel browser acceptance | 3 routes × 8 viewport widths; all HTTP 200, no horizontal overflow |
+| Clean local install | Editable install, CLI help and dashboard generation passed on the previous accepted baseline |
+| Habitat bridge | Read-only local SQLite fixture verified; source DB SHA-256 unchanged |
 
-The production commit was deployed to the agent-supervision Vercel project. Live URL: https://agent-supervision.vercel.app/
+## Cloudflare hosted workspace
 
-## Evidence and trust boundary
+| Component | Deployed resource |
+|---|---|
+| Workspace and API | [agentscope-evidence-api.buttercoder-dev.workers.dev](https://agentscope-evidence-api.buttercoder-dev.workers.dev/) |
+| Worker deployment | `d7d3b79df764413896335d6409e3638d` |
+| D1 | `agentscope-evidence` — four application tables created |
+| R2 | `agentscope-proof-bundles` |
+| Enrollment | Operator-only secret stored as a Cloudflare Worker secret |
+| Runtime observability | Enabled with 10% head sampling; query strings redacted |
 
-- Disconnected core telemetry is now reported as **UNKNOWN**, not “All clear.”
-- Missing-source findings cannot be acknowledged away.
-- Missing job/execution/session sources show **UNKNOWN** in their KPIs and tables; connected but empty sources show real zero/no-run states.
-- Job JSON and execution database schemas are validated before being reported ready.
-- AgentScope reads monitored SQLite sources in read-only mode. A full dashboard build left the execution/lead database byte-for-byte unchanged, including when the legacy acknowledgement path pointed at that source.
-- Empty-but-connected sources show a genuine zero/empty state; disconnected or invalid sources show UNKNOWN rather than zero counts. The unknown-state dashboard is included in the responsive browser fixture.
-- MCP JSONL record shapes are validated; malformed records are skipped safely and a mixed file is reported as degraded.
-- The Habitat bridge displays stored claim verdicts as stored records; it does not independently re-verify them.
-- The published proof snapshots are unsigned. A matching digest proves bundle integrity, not publisher identity or external truth.
-- The tested Habitat run was explicitly seeded sample data. No real autonomous agent execution was represented as live evidence.
+### Hosted acceptance evidence
 
-## Remaining product limitations
+- Cloudflare Worker source and UI module passed Node syntax checks and the Worker Vitest suite in GitHub Actions.
+- The live production smoke suite passed against the deployed workers.dev URL.
+- Live smoke covered `/healthz`, unauthenticated API rejection, disallowed-origin rejection, page delivery, responsive widths 320, 360, 375, 390, 430, 640, 768, 1024, 1280 and 1440 px, enrollment dialog visibility, mobile navigation, and zero uncaught browser page errors.
+- D1 schema was queried after migration and confirmed to contain `tenants`, `devices`, `events`, and `proofs` plus their indexes.
+- The Worker is configured to serve the workspace on its workers.dev subdomain; preview URLs are disabled.
 
-- No hosted persistent Habitat API/service or multi-user control plane is deployed. Run the CLI/API locally; the public site is static.
-- No Android wrapper or installable offline PWA has been delivered.
-- No physical-device acceptance was performed.
-- The integration verifies the local ledger-to-dashboard workflow, not a live third-party autonomous agent run.
+## Security and trust boundaries
 
-These are intentional boundaries for the current local-first product, not capabilities claimed by the public site.
+- Device bearer tokens are random 256-bit values; only SHA-256 token hashes are stored in D1.
+- Event reads/writes and proof reads are scoped to the authenticated device and tenant.
+- Events are allow-listed, size-limited and idempotent by device/event ID.
+- Proof bundles are content-addressed in R2 and their SHA-256 digest is recomputed before download.
+- The local execution publisher opens SQLite in read-only mode and generates stable event IDs.
+- A digest establishes byte integrity, not publisher identity or external truth.
+- A stored claim verdict is not a fresh independent verification.
+- No real autonomous agent run has been represented as live evidence by this release.
+
+## Remaining limitations — do not market as implemented
+
+- The hosted release is device-scoped. It does not yet include end-user account login, shared workspaces/teams, invitations, billing, usage quotas, retention controls, or a device-revocation UI.
+- There is no remote agent execution or control plane.
+- Local execution sync and proof upload are explicit CLI operations; there is no background scheduler or automatic event streaming.
+- Live smoke verified public UI, health and security boundaries. Full authenticated live event/proof round-trip acceptance is still pending.
+- No Android wrapper/PWA or physical-device acceptance has been delivered.
+- The existing public Vercel product/demo surface remains separate from the Cloudflare hosted workspace.
+
