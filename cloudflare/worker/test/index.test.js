@@ -45,7 +45,7 @@ describe("AgentScope hosted evidence API", () => {
   });
   it("rejects unsupported methods", async () => {
     const res = await worker.fetch(request("/v1/events", { method: "DELETE" }), env());
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(405);
   });
   it("does not expose stack traces on unexpected failures", async () => {
     const broken = { ...env(), DB: { prepare() { throw new Error("private sql detail"); } } };
