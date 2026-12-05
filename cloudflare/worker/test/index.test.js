@@ -67,6 +67,29 @@ describe("AgentScope hosted evidence API", () => {
     const res = await worker.fetch(request("/healthz", { headers: { Origin: "https://evil.test" } }), env());
     expect(res.status).toBe(403);
   });
+  it("enrolls a device only with the operator secret and returns a one-time token", async () => {
+    const fixture = env();
+    const res = await worker.fetch(request("/v1/devices/enroll", {
+      method: "POST",
+      headers: { "x-enrollment-secret": "test-secret", "content-type": "application/json" },
+      body: JSON.stringify({ label: "Test device" })
+    }), fixture);
+    const body = await res.json();
+    expect(res.status).toBe(201);
+    expect(body.access_token).toMatch(/^[a-f0-9]{64}$/);
+    expect(body.device_id).toMatch(/^dv_/);
+    expect(body.tenant_id).toMatch(/^tn_/);
+    expect(body.warning).toContain("shown only once");
+    expect(fixture.statements.some(x => x.sql.includes("INSERT INTO tenants"))).toBe(true);
+  });
+  it("rejects invalid operator enrollment secrets", async () => {
+    const res = await worker.fetch(request("/v1/devices/enroll", {
+      method: "POST",
+      headers: { "x-enrollment-secret": "wrong-secret", "content-type": "application/json" },
+      body: "{}"
+    }), env());
+    expect(res.status).toBe(401);
+  });
   it("rejects missing device credentials", async () => {
     const res = await worker.fetch(request("/v1/events", { method: "POST", body: "{}" }), env());
     expect(res.status).toBe(401);
