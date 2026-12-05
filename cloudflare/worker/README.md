@@ -1,5 +1,7 @@
 # Cloudflare hosted evidence service
 
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for the current production migration state, staged Worker version, release gate, and rollback procedure.
+
 This is the hosted companion to AgentScope's local-first CLI. It accepts explicitly submitted agent events and portable Habitat proof bundles. It does not execute agents, access local files, or claim that a recorded event is externally true.
 
 ## Boundaries
