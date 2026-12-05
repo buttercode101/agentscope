@@ -235,14 +235,21 @@ describe("AgentScope hosted evidence API", () => {
     const workspaceId = "tn_" + "a".repeat(32);
     const owner = "c".repeat(64);
     const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), b => b.toString(16).padStart(2, "0")).join("");
+    let storedHash = await digest(owner);
     let update;
     fixture.DB.prepare = sql => {
       let args = [];
       return {
         bind(...values) { args = values; return this; },
-        async first() { return sql.includes("FROM tenants") ? { owner_token_hash: await digest(owner) } : null; },
-        async run() { if (sql.includes("UPDATE tenants SET owner_token_hash")) update = { sql, args }; return { success: true, meta: { changes: 1 } }; },
-        async all() { return { results: [] }; }
+        async first() { return sql.includes("FROM tenants") ? { owner_token_hash: storedHash } : null; },
+        async run() {
+          if (sql.includes("UPDATE tenants SET owner_token_hash")) {
+            update = { sql, args };
+            storedHash = args[0];
+          }
+          return { success: true, meta: { changes: 1 } };
+        },
+        async all() { return { results: [{ device_id: "dv_fixture", label: "Host", revoked_at: null }] }; }
       };
     };
     const denied = await worker.fetch(request("/v1/workspaces/" + workspaceId + "/owner/rotate", {
@@ -261,6 +268,14 @@ describe("AgentScope hosted evidence API", () => {
     expect(body.warning).toContain("previous owner credential is now invalid");
     expect(update.sql).toContain("WHERE tenant_id = ? AND owner_token_hash = ?");
     expect(update.args).toEqual([await digest(body.owner_token), workspaceId, await digest(owner)]);
+    const oldCredential = await worker.fetch(request("/v1/workspaces/" + workspaceId + "/devices", {
+      headers: { "x-workspace-owner": owner }
+    }), fixture);
+    const replacementCredential = await worker.fetch(request("/v1/workspaces/" + workspaceId + "/devices", {
+      headers: { "x-workspace-owner": body.owner_token }
+    }), fixture);
+    expect(oldCredential.status).toBe(401);
+    expect(replacementCredential.status).toBe(200);
   });
   it("does not issue a replacement owner credential when rotation loses a race", async () => {
     const fixture = env();
