@@ -276,6 +276,45 @@ describe("AgentScope hosted evidence API", () => {
     expect(scopedLookup).toEqual([otherDeviceId, workspaceId]);
     expect(fixture.statements.some(x => x.sql.includes("UPDATE devices SET revoked_at"))).toBe(false);
   });
+  it("lets the authenticated owner revoke an active device within the same workspace", async () => {
+    const fixture = env();
+    const workspaceId = "tn_" + "a".repeat(32);
+    const deviceId = "dv_" + "b".repeat(32);
+    const owner = "c".repeat(64);
+    const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), b => b.toString(16).padStart(2, "0")).join("");
+    const statements = [];
+    fixture.DB.prepare = sql => {
+      let args = [];
+      return {
+        bind(...values) { args = values; return this; },
+        async first() {
+          if (sql.includes("FROM tenants")) return { owner_token_hash: await digest(owner) };
+          if (sql.includes("FROM devices")) return { device_id: deviceId, revoked_at: null };
+          return null;
+        },
+        async run() { statements.push({ sql, args }); return { success: true, meta: { changes: 1 } }; },
+        async all() { return { results: [] }; }
+      };
+    };
+    const res = await worker.fetch(request("/v1/workspaces/" + workspaceId + "/devices/" + deviceId + "/revoke", {
+      method: "POST", headers: { "x-workspace-owner": owner }
+    }), fixture);
+    expect(res.status).toBe(200);
+    expect((await res.json()).revoked).toBe(true);
+    expect(statements.some(x => x.sql.includes("UPDATE devices SET revoked_at") && x.args[1] === deviceId && x.args[2] === workspaceId)).toBe(true);
+  });
+  it("rejects an incorrect workspace owner credential", async () => {
+    const fixture = env();
+    fixture.DB.prepare = sql => ({
+      bind() { return this; },
+      async first() { return { owner_token_hash: "f".repeat(64) }; },
+      async all() { return { results: [] }; }
+    });
+    const res = await worker.fetch(request("/v1/workspaces/" + "tn_" + "a".repeat(32) + "/devices", {
+      headers: { "x-workspace-owner": "c".repeat(64) }
+    }), fixture);
+    expect(res.status).toBe(401);
+  });
   it("renders owner credential capture and workspace device management without persisting owner secrets", () => {
     expect(APP_HTML).toContain('id="ownerCredential"');
     expect(APP_HTML).toContain('id="issuedOwnerToken"');
