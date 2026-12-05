@@ -130,11 +130,12 @@ export default {
           if (!device || device.revoked_at) result = fail(401, "UNAUTHORIZED", "A valid device token is required.");
           else if (request.method === "POST" && url.pathname === "/v1/events") result = await ingestEvent(request, env, device);
           else if (request.method === "GET" && url.pathname === "/v1/events") result = await listEvents(request, env, device);
-          else if (request.method === "POST" && url.pathname === "/v1/proofs") result = await createProof(request, env, device);\n          else if (request.method === "GET" && url.pathname === "/v1/proofs") result = await listProofs(env, device);
+          else if (request.method === "POST" && url.pathname === "/v1/proofs") result = await createProof(request, env, device);
+          else if (request.method === "GET" && url.pathname === "/v1/proofs") result = await listProofs(env, device);
           else if (request.method === "GET" && /^\/v1\/proofs\/[A-Za-z0-9_-]+$/.test(url.pathname)) result = await getProof(request, env, device, url.pathname.split("/").pop());
           else result = fail(404, "NOT_FOUND", "No endpoint matches this request.");
         }
-      } else result = fail(404, "NOT_FOUND", "No endpoint matches this request.");
+      } else result = env.ASSETS ? await env.ASSETS.fetch(request) : fail(404, "NOT_FOUND", "No endpoint matches this request.");
       if (cors && result instanceof Response) {
         const headers = new Headers(result.headers);
         for (const [key, value] of Object.entries(cors)) headers.set(key, value);
