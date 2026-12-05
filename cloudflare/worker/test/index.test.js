@@ -149,6 +149,20 @@ describe("AgentScope hosted evidence API", () => {
     }), fixture.value);
     expect(afterRevoke.status).toBe(401);
   });
+  it("lists events and proofs across devices within the authenticated workspace only", async () => {
+    const fixture = authenticatedEnv();
+    const headers = { Authorization: "Bearer " + fixture.token };
+    const events = await worker.fetch(request("/v1/events", { headers }), fixture.value);
+    const proofs = await worker.fetch(request("/v1/proofs", { headers }), fixture.value);
+    expect(events.status).toBe(200);
+    expect(proofs.status).toBe(200);
+    const eventQuery = fixture.value.statements.find(x => x.sql.includes("FROM events"));
+    const proofQuery = fixture.value.statements.find(x => x.sql.includes("FROM proofs"));
+    expect(eventQuery.sql).not.toContain("device_id = ?");
+    expect(eventQuery.values[0]).toBe("tn_fixture");
+    expect(proofQuery.sql).not.toContain("device_id = ?");
+    expect(proofQuery.values).toEqual(["tn_fixture"]);
+  });
   it("rejects unsupported methods", async () => {
     const res = await worker.fetch(request("/v1/events", { method: "DELETE" }), env());
     expect(res.status).toBe(405);
