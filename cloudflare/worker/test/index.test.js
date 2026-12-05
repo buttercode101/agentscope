@@ -86,6 +86,26 @@ describe("AgentScope hosted evidence API", () => {
     expect(await res.json()).toMatchObject({ accepted: true, event_id: "run:abc123" });
     expect(fixture.value.statements.some(x => x.sql.includes("INSERT INTO events"))).toBe(true);
   });
+  it("rejects oversized event bodies before parsing", async () => {
+    const fixture = authenticatedEnv();
+    const res = await worker.fetch(request("/v1/events", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + fixture.token, "content-type": "application/json", "content-length": "65537" },
+      body: "{}"
+    }), fixture.value);
+    expect(res.status).toBe(413);
+    expect((await res.json()).error.code).toBe("EVENT_TOO_LARGE");
+  });
+  it("rejects oversized proof bodies before buffering", async () => {
+    const fixture = authenticatedEnv();
+    const res = await worker.fetch(request("/v1/proofs", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + fixture.token, "content-type": "application/json", "content-length": "2097153" },
+      body: "{}"
+    }), fixture.value);
+    expect(res.status).toBe(413);
+    expect((await res.json()).error.code).toBe("PROOF_TOO_LARGE");
+  });
   it("stores and verifies a proof bundle end to end", async () => {
     const fixture = authenticatedEnv();
     const proof = JSON.stringify({ schema: "habitat-proof-v1", claim: "sample only", evidence: [] });
