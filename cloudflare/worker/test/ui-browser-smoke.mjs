@@ -71,8 +71,8 @@ try {
   page.once("dialog", dialog => dialog.accept());
   await page.locator('[data-revoke-device="dv_' + "b".repeat(32) + '"]').click();
   if (!ownerHeaders.length || ownerHeaders.some(value => value !== "c".repeat(64))) throw new Error("Owner credential was not attached to owner API calls.");
-  await page.locator("#rotateOwner").click();
   page.once("dialog", dialog => dialog.accept());
+  await page.locator("#rotateOwner").click();
   await page.locator("#rotatedOwnerWrap").waitFor({ state: "visible" });
   if ((await page.locator("#rotatedOwnerToken").inputValue()) !== "e".repeat(64)) throw new Error("Replacement owner credential was not surfaced.");
   if (ownerHeaders.at(-2) !== "c".repeat(64) || ownerHeaders.at(-1) !== "e".repeat(64)) throw new Error("Owner rotation did not switch subsequent requests to the replacement credential.");
