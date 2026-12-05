@@ -369,6 +369,9 @@ describe("AgentScope hosted evidence API", () => {
     expect(APP_HTML).toContain('id="issuedOwnerToken"');
     expect(APP_HTML).toContain('id="manageDevices"');
     expect(APP_HTML).toContain('id="ownerSection"');
+    expect(APP_HTML).toContain('id="rotateOwner"');
+    expect(APP_HTML).toContain('/owner/rotate');
+    expect(APP_HTML).toContain('id="rotatedOwnerToken"');
     expect(APP_HTML).toContain('X-Workspace-Owner');
     expect(APP_HTML).not.toContain('sessionStorage.setItem("agentscope_owner_token"');
     expect(APP_HTML).not.toContain('localStorage.setItem("agentscope_owner_token"');
