@@ -10,7 +10,7 @@ AgentScope remains local-first. Its CLI reads configured agent sources and gener
 
 | Check | Result |
 |---|---|
-| Full Python suite | 154 passed, 6 skipped on the prior accepted baseline; current cloud-publisher regression tests are running on the latest main commit |
+| Full Python suite | 167 passed on the latest main commit |
 | Existing local browser acceptance | 5 pages × 5 viewport widths; navigation, filters, acknowledgement, clipboard, keyboard and proof-bundle checks passed |
 | Live AgentScope Vercel browser acceptance | 3 routes × 8 viewport widths; all HTTP 200, no horizontal overflow |
 | Clean local install | Editable install, CLI help and dashboard generation passed on the previous accepted baseline |
@@ -29,11 +29,13 @@ AgentScope remains local-first. Its CLI reads configured agent sources and gener
 
 ### Hosted acceptance evidence
 
-- Cloudflare Worker source and UI module passed Node syntax checks and the Worker Vitest suite in GitHub Actions.
+- Cloudflare Worker source and UI module passed Node syntax checks and **7 Worker tests** in GitHub Actions.
+- The full Python suite, including the new cloud publisher tests, passed **167 tests** on main.
+- Existing AgentScope responsive browser acceptance also passed on the same main revision.
 - The live production smoke suite passed against the deployed workers.dev URL.
 - Live smoke covered `/healthz`, unauthenticated API rejection, disallowed-origin rejection, page delivery, responsive widths 320, 360, 375, 390, 430, 640, 768, 1024, 1280 and 1440 px, enrollment dialog visibility, mobile navigation, and zero uncaught browser page errors.
 - D1 schema was queried after migration and confirmed to contain `tenants`, `devices`, `events`, and `proofs` plus their indexes.
-- The Worker is configured to serve the workspace on its workers.dev subdomain; preview URLs are disabled.
+- The Worker is configured to serve the workspace on its workers.dev subdomain; preview URLs are disabled. The latest Worker deployment is `7ab8e83b9fea4aa983b4f53f308f9fca`.
 
 ## Security and trust boundaries
 
