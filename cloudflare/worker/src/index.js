@@ -63,6 +63,11 @@ async function authenticate(request, env) {
   const tokenHash = await sha256(match[1]);
   return env.DB.prepare("SELECT device_id, tenant_id, revoked_at FROM devices WHERE token_hash = ?").bind(tokenHash).first();
 }
+async function revokeDevice(env, device) {
+  const now = new Date().toISOString();
+  await env.DB.prepare("UPDATE devices SET revoked_at = ? WHERE device_id = ? AND tenant_id = ? AND revoked_at IS NULL").bind(now, device.device_id, device.tenant_id).run();
+  return response({ revoked: true, device_id: device.device_id, revoked_at: now, note: "This token can no longer access events or proofs. Re-enrollment requires the operator secret." });
+}
 async function enroll(request, env) {
   if (!env.ENROLLMENT_SECRET) return fail(503, "ENROLLMENT_DISABLED", "Device enrollment is not configured.");
   if (!equalSecret(request.headers.get("X-Enrollment-Secret"), env.ENROLLMENT_SECRET)) return fail(401, "INVALID_ENROLLMENT_SECRET", "Enrollment credentials were not accepted.");
@@ -164,6 +169,7 @@ export default {
         else {
           const device = await authenticate(request, env);
           if (!device || device.revoked_at) result = fail(401, "UNAUTHORIZED", "A valid device token is required.");
+          else if (request.method === "POST" && url.pathname === "/v1/devices/revoke") result = await revokeDevice(env, device);
           else if (request.method === "POST" && url.pathname === "/v1/events") result = await ingestEvent(request, env, device);
           else if (request.method === "GET" && url.pathname === "/v1/events") result = await listEvents(request, env, device);
           else if (request.method === "POST" && url.pathname === "/v1/proofs") result = await createProof(request, env, device);
