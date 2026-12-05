@@ -12,7 +12,7 @@ function fail(status, code, message) {
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
-  if (!origin || allowed.includes(origin)) return origin ? { "access-control-allow-origin": origin, "vary": "Origin", "access-control-allow-headers": "authorization,content-type,x-enrollment-secret", "access-control-allow-methods": "GET,POST,OPTIONS" } : {};
+  if (!origin || origin === new URL(request.url).origin || allowed.includes(origin)) return origin ? { "access-control-allow-origin": origin, "vary": "Origin", "access-control-allow-headers": "authorization,content-type,x-enrollment-secret", "access-control-allow-methods": "GET,POST,OPTIONS" } : {};
   return null;
 }
 async function sha256(value) {
