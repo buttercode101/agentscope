@@ -9,6 +9,29 @@
 @media(max-width:900px){.shell{grid-template-columns:190px minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.heading{align-items:flex-start;flex-direction:column}.connect{align-items:flex-start;flex-direction:column}}
 @media(max-width:640px){.shell{display:block}aside{height:58px;padding:0 16px;border-right:0;border-bottom:1px solid var(--line);flex-direction:row;align-items:center;justify-content:space-between;gap:10px}.brand{padding:0}.brand small,.nav-label,.nav,.aside-foot{display:none}.mobile-menu{display:block;border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:7px 10px;font-size:11px}.top{height:54px;padding:0 18px}.content{padding:26px 16px 44px}.heading{margin-bottom:20px}.heading h1{font-size:29px}.actions{width:100%}.actions .btn{flex:1}.grid{gap:8px}.stat{padding:13px;min-height:95px}.stat strong{font-size:24px}.section-head{padding:14px;align-items:flex-start;flex-direction:column}.section-tools{width:100%;flex-wrap:wrap}.search{flex:1;min-width:120px}.connect{padding:16px}.status{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+:root[data-theme="dark"]{color-scheme:dark;--paper:#151a16;--surface:#1e2520;--ink:#e8ede6;--muted:#a2ada1;--line:#343d35;--green:#9bbd9d;--green-soft:#293b2d;--amber:#d7ae72;--red:#e58c7d;--shadow:0 16px 44px rgba(0,0,0,.32)}
+[data-theme="dark"] aside{background:#191f1a}
+[data-theme="dark"] .nav button{color:#b5c0b5}
+[data-theme="dark"] .nav button.active{background:#293b2d;color:#b9d4b9}
+[data-theme="dark"] .top{background:rgba(30,37,32,.72)}
+[data-theme="dark"] .avatar{background:#303b31;color:#c7d8c5}
+[data-theme="dark"] .status{border-color:var(--line);color:var(--muted)}
+[data-theme="dark"] .stat,[data-theme="dark"] .section,[data-theme="dark"] .modal{background:var(--surface);border-color:var(--line)}
+[data-theme="dark"] .search,[data-theme="dark"] .field input{background:#171d18;color:var(--ink);border-color:var(--line)}
+[data-theme="dark"] th{background:#202821;color:#a4afa3}
+[data-theme="dark"] td{border-color:#303a32}
+[data-theme="dark"] .connect{background:#202e24;border-color:#3b5140}
+[data-theme="dark"] .connect p{color:#b3c3b0}
+[data-theme="dark"] .btn{background:#222a24;border-color:#3a443b;color:var(--ink)}
+[data-theme="dark"] .btn.primary{background:#426b4d;border-color:#426b4d;color:white}
+[data-theme="dark"] .filters button.active{background:#293b2d;color:#b9d4b9}
+[data-theme="dark"] .empty-icon{background:#293b2d}
+[data-theme="dark"] .pill{background:#303a31;color:#c4d1c1}
+[data-theme="dark"] .pill.fail{background:#452b28;color:#f0a397}
+[data-theme="dark"] .pill.ok{background:#283b2d;color:#a8d0a9}
+.theme-toggle{width:32px;height:32px;border:1px solid var(--line);border-radius:50%;background:var(--surface);color:var(--ink);display:grid;place-items:center;font-size:15px}
+.theme-toggle:hover{border-color:#9aaa97}
 </style></head>
 <body>
 <div class="shell">
@@ -16,7 +39,7 @@
 <div><div class="nav-label">Workspace</div><nav class="nav"><button class="active" data-view="overview"><span class="ico">◫</span>Overview</button><button data-view="activity"><span class="ico">≋</span>Activity</button><button data-view="proofs"><span class="ico">◇</span>Proof library</button></nav></div>
 <div class="aside-foot"><div class="local-state"><span class="dot"></span> Private session</div>Device credentials stay in this browser tab. AgentScope never receives your local files automatically.</div>
 <button class="mobile-menu" id="mobileMenu">Overview ▾</button></aside>
-<main class="main"><header class="top"><div class="crumb">Workspace <span style="padding:0 7px;color:#b1b5aa">/</span><strong id="crumbCurrent">Overview</strong></div><div class="top-right"><div class="status" id="connection"><span class="dot"></span><span>Not connected</span></div><button class="btn hidden" id="disconnect" style="padding:6px 9px">Disconnect</button><div class="avatar">AS</div></div></header>
+<main class="main"><header class="top"><div class="crumb">Workspace <span style="padding:0 7px;color:#b1b5aa">/</span><strong id="crumbCurrent">Overview</strong></div><div class="top-right"><button class="theme-toggle" id="themeToggle" aria-label="Switch color theme" title="Switch color theme">◐</button><div class="status" id="connection"><span class="dot"></span><span>Not connected</span></div><button class="btn hidden" id="disconnect" style="padding:6px 9px">Disconnect</button><div class="avatar">AS</div></div></header>
 <div class="content"><div class="eyebrow">Operational picture</div><div class="heading"><div><h1 id="pageTitle">Your agents, in context.</h1><p id="pageIntro">A clear record of what happened, what was verified, and where attention may be needed.</p></div><div class="actions"><button class="btn" id="refresh">↻ &nbsp;Refresh</button><button class="btn primary" id="connectBtn">Connect device</button></div></div>
 <div class="grid">
 <div class="stat"><label>Events received</label><strong id="statEvents">—</strong><small>From this connected device</small></div>
