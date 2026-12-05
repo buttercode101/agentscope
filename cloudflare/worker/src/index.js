@@ -79,17 +79,26 @@ async function enroll(request, env) {
   }
   if (!body || typeof body !== "object" || Array.isArray(body) || (body.label !== undefined && (typeof body.label !== "string" || body.label.length > 80)) || (body.workspace_id !== undefined && (typeof body.workspace_id !== "string" || !/^tn_[a-f0-9]{32}$/.test(body.workspace_id)))) return fail(400, "INVALID_ENROLLMENT", "Provide an optional device label and a valid existing workspace ID.");
   let tenantId = body.workspace_id || "";
+  let createWorkspace = false;
   if (tenantId) {
     const workspace = await env.DB.prepare("SELECT tenant_id FROM tenants WHERE tenant_id = ?").bind(tenantId).first();
     if (!workspace) return fail(404, "WORKSPACE_NOT_FOUND", "The requested workspace does not exist.");
   } else {
     tenantId = randomId("tn_");
-    await env.DB.prepare("INSERT INTO tenants (tenant_id, created_at) VALUES (?, ?)").bind(tenantId, new Date().toISOString()).run();
+    createWorkspace = true;
   }
   const deviceId = randomId("dv_");
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
   const now = new Date().toISOString();
-  await env.DB.prepare("INSERT INTO devices (device_id, tenant_id, token_hash, label, created_at) VALUES (?, ?, ?, ?, ?)").bind(deviceId, tenantId, await sha256(token), body.label || "New device", now).run();
+  const deviceInsert = env.DB.prepare("INSERT INTO devices (device_id, tenant_id, token_hash, label, created_at) VALUES (?, ?, ?, ?, ?)").bind(deviceId, tenantId, await sha256(token), body.label || "New device", now);
+  if (createWorkspace) {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO tenants (tenant_id, created_at) VALUES (?, ?)").bind(tenantId, now),
+      deviceInsert
+    ]);
+  } else {
+    await deviceInsert.run();
+  }
   return response({ tenant_id: tenantId, device_id: deviceId, access_token: token, created_at: now, warning: "Store this token securely. It is shown only once." }, 201);
 }
 async function ingestEvent(request, env, device) {
