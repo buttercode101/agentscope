@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 
 DEFAULT_ENDPOINT = "https://agentscope-evidence-api.buttercoder-dev.workers.dev"
+USER_AGENT = "AgentScope-Cloud/0.1 (+https://github.com/buttercode101/agentscope)"
 
 
 class CloudError(RuntimeError):
@@ -51,7 +52,7 @@ def _workspace_id(value: str) -> str:
 
 def _request(base: str, token: str | None, path: str, body: bytes = b"", content_type: str = "application/json",
              method: str = "POST", extra_headers: dict[str, str] | None = None) -> dict:
-    headers = {"Content-Type": content_type}
+    headers = {"Content-Type": content_type, "User-Agent": USER_AGENT}
     if token:
         headers["Authorization"] = "Bearer " + token
     if extra_headers:
