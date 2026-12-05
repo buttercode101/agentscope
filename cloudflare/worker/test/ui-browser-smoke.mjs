@@ -68,6 +68,15 @@ try {
   await page.locator("#enrollDevice").click();
   await page.locator("#issuedOwnerWrap").waitFor({ state: "visible" });
   if ((await page.locator("#issuedOwnerToken").inputValue()) !== "c".repeat(64)) throw new Error("One-time owner credential was not surfaced.");
+  await page.locator("#cancelConnect").click();
+  await page.locator("#disconnect").click();
+  const cleared = await page.evaluate(() => ({
+    ownerInput: document.querySelector("#ownerCredential").value,
+    ownerOutput: document.querySelector("#issuedOwnerToken").value,
+    ownerOutputHidden: document.querySelector("#issuedOwnerWrap").classList.contains("hidden"),
+    deviceToken: sessionStorage.getItem("agentscope_device_token")
+  }));
+  if (cleared.ownerInput || cleared.ownerOutput || !cleared.ownerOutputHidden || cleared.deviceToken) throw new Error("Disconnect did not clear credential material.");
   if (pageErrors.length) throw new Error("Browser page errors: " + pageErrors.join("; "));
   if (!calls.some(call => call.path === "/v1/devices/enroll")) throw new Error("Enrollment path was not exercised.");
   const persistedOwner = await page.evaluate(() => ({
